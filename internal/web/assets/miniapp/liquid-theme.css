@@ -1,7 +1,12 @@
-/* Liquid Glass: native system type, luminous material, quiet blue accents.
+/* Liquid Glass: native system type, luminous material, selectable accents.
    Opaque surfaces are the fallback when backdrop filtering is unavailable. */
 body[data-theme="liquid"] {
   color-scheme: light;
+  --accent: #086bd8;
+  --accent-hover: #005bbd;
+  --accent-rgb: 8, 107, 216;
+  --accent-text: #075bb5;
+  --accent-text-dark: #8bc0ff;
   --paper: #edf2fb;
   --paper-deep: #e3eaf7;
   --surface: #f7f9fd;
@@ -9,8 +14,8 @@ body[data-theme="liquid"] {
   --ink: #1d2433;
   --muted: #59677d;
   --line: rgba(62, 85, 123, .14);
-  --olive: #0066d6;
-  --olive-soft: rgba(0, 102, 214, .10);
+  --olive: var(--accent-text);
+  --olive-soft: rgba(var(--accent-rgb), .10);
   --brass: #835521;
   --brass-soft: rgba(180, 119, 45, .10);
   --wine: #7354bb;
@@ -25,8 +30,8 @@ body[data-theme="liquid"] {
   --shadow: 0 8px 24px rgba(49, 74, 120, .07);
   min-height: 100svh;
   background:
-    radial-gradient(ellipse at 4% 5%, rgba(162, 193, 255, .68), transparent 49%),
-    radial-gradient(ellipse at 95% 38%, rgba(196, 180, 247, .50), transparent 49%),
+    radial-gradient(ellipse at 4% 5%, rgba(var(--accent-rgb), .28), transparent 49%),
+    radial-gradient(ellipse at 95% 38%, rgba(var(--accent-rgb), .14), transparent 49%),
     radial-gradient(ellipse at 14% 88%, rgba(171, 224, 232, .52), transparent 48%),
     radial-gradient(ellipse at 88% 100%, rgba(255, 214, 200, .48), transparent 44%),
     #edf2fb;
@@ -34,6 +39,32 @@ body[data-theme="liquid"] {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-weight: 400;
   letter-spacing: -.015em;
+}
+
+/* Each swatch defines its own material, independently of the active accent. */
+body[data-theme="liquid"][data-accent="blue"], .accent-option[data-accent="blue"] {
+  --accent: #086bd8; --accent-hover: #005bbd; --accent-rgb: 8, 107, 216; --accent-text: #075bb5; --accent-text-dark: #8bc0ff;
+}
+body[data-theme="liquid"][data-accent="purple"], .accent-option[data-accent="purple"] {
+  --accent: #7850cc; --accent-hover: #643cb7; --accent-rgb: 120, 80, 204; --accent-text: #6940bd; --accent-text-dark: #c5adff;
+}
+body[data-theme="liquid"][data-accent="pink"], .accent-option[data-accent="pink"] {
+  --accent: #bc3d84; --accent-hover: #a72c71; --accent-rgb: 188, 61, 132; --accent-text: #a52f71; --accent-text-dark: #ffadde;
+}
+body[data-theme="liquid"][data-accent="red"], .accent-option[data-accent="red"] {
+  --accent: #c93c50; --accent-hover: #b32c40; --accent-rgb: 201, 60, 80; --accent-text: #b52e42; --accent-text-dark: #ffa7b5;
+}
+body[data-theme="liquid"][data-accent="orange"], .accent-option[data-accent="orange"] {
+  --accent: #a65a13; --accent-hover: #8e490c; --accent-rgb: 166, 90, 19; --accent-text: #96500d; --accent-text-dark: #ffc18a;
+}
+body[data-theme="liquid"][data-accent="green"], .accent-option[data-accent="green"] {
+  --accent: #267e4b; --accent-hover: #1d693c; --accent-rgb: 38, 126, 75; --accent-text: #206d40; --accent-text-dark: #8ddeac;
+}
+body[data-theme="liquid"][data-accent="teal"], .accent-option[data-accent="teal"] {
+  --accent: #087d89; --accent-hover: #066a75; --accent-rgb: 8, 125, 137; --accent-text: #076b76; --accent-text-dark: #80dbe2;
+}
+body[data-theme="liquid"][data-accent="graphite"], .accent-option[data-accent="graphite"] {
+  --accent: #536277; --accent-hover: #425168; --accent-rgb: 83, 98, 119; --accent-text: #47576b; --accent-text-dark: #bfcee2;
 }
 
 body[data-theme="liquid"] .app { max-width: 660px; padding: 26px 22px 56px; }
@@ -70,14 +101,14 @@ body[data-theme="liquid"] :is(.icon-button, .icon-action, .month-arrow) {
 }
 body[data-theme="liquid"] #add-toggle {
   border-color: transparent;
-  background: #007aff;
+  background: var(--accent);
   color: white;
-  box-shadow: 0 5px 16px rgba(0, 122, 255, .23), inset 0 1px 0 rgba(255,255,255,.3);
+  box-shadow: 0 5px 16px rgba(var(--accent-rgb), .23), inset 0 1px 0 rgba(255,255,255,.3);
   font-size: 27px;
 }
 body[data-theme="liquid"] .icon-button--ghost { color: var(--ink); }
 body[data-theme="liquid"] :is(.icon-button, .icon-action, .month-arrow):hover { background: var(--olive-soft); }
-body[data-theme="liquid"] #add-toggle:hover { background: #0067e0; }
+body[data-theme="liquid"] #add-toggle:hover { background: var(--accent-hover); }
 body[data-theme="liquid"] button:active { transform: scale(.97); }
 body[data-theme="liquid"] :is(button, input, textarea, select):focus-visible {
   outline: 3px solid var(--olive);
@@ -134,14 +165,14 @@ body[data-theme="liquid"] .calendar-date {
 body[data-theme="liquid"] .calendar-date:hover { border-color: transparent; background: var(--olive-soft); }
 body[data-theme="liquid"] .calendar-date.selected {
   border-color: rgba(255,255,255,.45);
-  background: #007aff;
+  background: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(0,122,255,.22), inset 0 1px 0 rgba(255,255,255,.25);
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb),.22), inset 0 1px 0 rgba(255,255,255,.25);
 }
 body[data-theme="liquid"] .calendar-dot { bottom: 5px; width: 4px; height: 4px; background: var(--olive); }
 body[data-theme="liquid"] .calendar-date.selected .calendar-dot { background: #fff; }
 body[data-theme="liquid"] .calendar-date.has-important { background: var(--red-soft); border-color: var(--red); color: var(--red); }
-body[data-theme="liquid"] .calendar-date.has-important.selected { background: #007aff; color: #fff; box-shadow: 0 0 0 2px var(--red), 0 4px 12px rgba(0,122,255,.18); }
+body[data-theme="liquid"] .calendar-date.has-important.selected { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--red), 0 4px 12px rgba(var(--accent-rgb),.18); }
 body[data-theme="liquid"] .calendar-controls select { background: var(--glass-control); border-radius: 14px; }
 body[data-theme="liquid"] .calendar-controls select:focus-visible { outline: 3px solid var(--olive); outline-offset: 3px; }
 body[data-theme="liquid"] .calendar-day-heading { margin-top: 22px; padding-top: 20px; }
@@ -178,7 +209,7 @@ body[data-theme="liquid"] :is(.add-form label, .reminder-setting legend, .langua
   letter-spacing: 0;
   text-transform: none;
 }
-body[data-theme="liquid"] :is(.add-form input:not([type="range"]):not([type="checkbox"]), .add-form select, .add-form textarea, .date-picker-control, .month-picker-control, .weekday-picker, .task-filters input, .task-filters select) {
+body[data-theme="liquid"] :is(.add-form input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), .add-form select, .add-form textarea, .date-picker-control, .month-picker-control, .weekday-picker, .task-filters input, .task-filters select) {
   min-width: 0;
   max-width: 100%;
   min-height: 46px;
@@ -194,13 +225,24 @@ body[data-theme="liquid"] :is(input,textarea)::placeholder { color: var(--muted)
 body[data-theme="liquid"] input[type="checkbox"] { accent-color: var(--olive); }
 body[data-theme="liquid"] .add-form input[type="range"] { --reminder-color: var(--olive); }
 body[data-theme="liquid"] .button { min-height: 46px; border-radius: 16px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
-body[data-theme="liquid"] .button.primary { border-color: transparent; background: #007aff; color: #fff; box-shadow: 0 4px 12px rgba(0,122,255,.16); }
-body[data-theme="liquid"] .button.primary:hover { background: #0067e0; }
+body[data-theme="liquid"] .button.primary { border-color: transparent; background: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(var(--accent-rgb),.16); }
+body[data-theme="liquid"] .button.primary:hover { background: var(--accent-hover); }
 body[data-theme="liquid"] .button.secondary { border-color: var(--line); background: var(--glass-control); color: var(--olive); }
 body[data-theme="liquid"] .theme-setting { gap: 10px; }
 body[data-theme="liquid"] .theme-picker { width: 100%; padding: 4px; gap: 4px; border-radius: 18px; background: var(--olive-soft); }
 body[data-theme="liquid"] .theme-option { flex: 1; min-height: 42px; padding: 8px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: var(--muted); font-size: 12px; }
 body[data-theme="liquid"] .theme-option.active { border-color: var(--glass-edge); background: var(--glass-control); color: var(--olive); box-shadow: 0 2px 7px rgba(49,74,120,.08); }
+
+body[data-theme="liquid"] .accent-setting { min-width: 0; margin: 0; padding: 0; border: 0; }
+body[data-theme="liquid"] .accent-setting legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
+body[data-theme="liquid"] .accent-picker { display: flex; flex-wrap: wrap; gap: 4px; }
+body[data-theme="liquid"] .add-form .accent-option { position: relative; display: grid; width: 44px; height: 44px; place-items: center; padding: 0; cursor: pointer; }
+body[data-theme="liquid"] .accent-option input[type="radio"] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+body[data-theme="liquid"] .accent-swatch { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: linear-gradient(145deg, rgba(255,255,255,.24), transparent 60%), var(--accent); box-shadow: inset 0 1px 1px rgba(255,255,255,.4), 0 2px 5px rgba(25,40,65,.14); transition: transform .18s ease; }
+body[data-theme="liquid"] .accent-option:hover .accent-swatch { transform: scale(1.08); }
+body[data-theme="liquid"] .accent-option input:checked + .accent-swatch { outline: 2px solid var(--accent); outline-offset: 3px; }
+body[data-theme="liquid"] .accent-option input:checked + .accent-swatch::after { content: "✓"; color: #fff; font-size: 17px; font-weight: 700; }
+body[data-theme="liquid"] .accent-option input:focus-visible + .accent-swatch { outline: 3px solid var(--ink); outline-offset: 4px; }
 
 body[data-theme="liquid"] .stat-card { min-height: 108px; padding: 18px; border-radius: 22px; }
 body[data-theme="liquid"] .stat-card span { font-size: 12px; font-weight: 500; }
@@ -232,7 +274,7 @@ body[data-theme="liquid"] .link-code-value { border-radius: 14px; }
     --paper: #101724; --paper-deep: #182237;
     --surface: #202b40; --surface-raised: #28354c;
     --ink: #f0f4fc; --muted: #b1bed3; --line: rgba(190,209,240,.17);
-    --olive: #80baff; --olive-soft: rgba(111,171,255,.14);
+    --olive: var(--accent-text-dark); --olive-soft: rgba(var(--accent-rgb),.18);
     --brass: #e3bb87; --brass-soft: rgba(227,187,135,.13);
     --wine: #c5b0ff; --red: #ff9aa7; --red-soft: rgba(255,154,167,.12);
     --green: #86d6ac; --green-soft: rgba(134,214,172,.13);
@@ -240,8 +282,8 @@ body[data-theme="liquid"] .link-code-value { border-radius: 14px; }
     --glass-shadow: 0 16px 48px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.10);
     --shadow: 0 8px 24px rgba(0,0,0,.13);
     background:
-      radial-gradient(ellipse at 0% 0%, rgba(48,85,154,.55), transparent 55%),
-      radial-gradient(ellipse at 100% 55%, rgba(85,62,136,.40), transparent 55%),
+      radial-gradient(ellipse at 0% 0%, rgba(var(--accent-rgb),.40), transparent 55%),
+      radial-gradient(ellipse at 100% 55%, rgba(var(--accent-rgb),.19), transparent 55%),
       radial-gradient(ellipse at 0% 100%, rgba(32,101,110,.30), transparent 55%), #101724;
     background-attachment: fixed;
   }

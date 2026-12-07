@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 <link id="liquid-theme-stylesheet" rel="stylesheet" href="liquid-theme.css">
 </head>
-<body data-theme="liquid">
+<body data-theme="liquid" data-accent="blue">
 <div class="app">
   <header class="header">
     <h1 id="app-title" data-i18n="appTitle">Задания</h1>
@@ -51,6 +51,19 @@
         <button class="theme-option" type="button" data-theme="liquid" data-i18n="designLiquid">Liquid Glass</button>
       </div>
     </div>
+    <fieldset id="liquid-accent-setting" class="accent-setting">
+      <legend data-i18n="accentColor">Цвет акцента</legend>
+      <div class="accent-picker">
+        <label class="accent-option" data-accent="blue"><input type="radio" name="liquid-accent" value="blue" checked aria-label="Синий" data-i18n-aria="accentBlue"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="purple"><input type="radio" name="liquid-accent" value="purple" aria-label="Фиолетовый" data-i18n-aria="accentPurple"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="pink"><input type="radio" name="liquid-accent" value="pink" aria-label="Розовый" data-i18n-aria="accentPink"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="red"><input type="radio" name="liquid-accent" value="red" aria-label="Красный" data-i18n-aria="accentRed"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="orange"><input type="radio" name="liquid-accent" value="orange" aria-label="Оранжевый" data-i18n-aria="accentOrange"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="green"><input type="radio" name="liquid-accent" value="green" aria-label="Зелёный" data-i18n-aria="accentGreen"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="teal"><input type="radio" name="liquid-accent" value="teal" aria-label="Бирюзовый" data-i18n-aria="accentTeal"><span class="accent-swatch" aria-hidden="true"></span></label>
+        <label class="accent-option" data-accent="graphite"><input type="radio" name="liquid-accent" value="graphite" aria-label="Графитовый" data-i18n-aria="accentGraphite"><span class="accent-swatch" aria-hidden="true"></span></label>
+      </div>
+    </fieldset>
     <div class="form-actions">
       <button type="button" id="cancel-settings" class="button secondary" data-i18n="cancel">Отмена</button>
       <button type="submit" class="button primary" data-i18n="save">Сохранить</button>

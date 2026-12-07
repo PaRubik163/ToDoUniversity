@@ -156,6 +156,19 @@
     hy: { calendarDayTasks: "{date}՝ {count} առաջադրանք", urgentDay: "Կան չկատարված շտապ առաջադրանքներ" }
   };
   Object.keys(priorityCalendarTranslations).forEach(function (locale) { Object.assign(translations[locale], priorityCalendarTranslations[locale]); });
+  const liquidAccents = ["blue", "purple", "pink", "red", "orange", "green", "teal", "graphite"];
+  const accentTranslations = {
+    ru: ["Цвет акцента", "Синий", "Фиолетовый", "Розовый", "Красный", "Оранжевый", "Зелёный", "Бирюзовый", "Графитовый"],
+    en: ["Accent color", "Blue", "Purple", "Pink", "Red", "Orange", "Green", "Teal", "Graphite"],
+    zh: ["主题色", "蓝色", "紫色", "粉色", "红色", "橙色", "绿色", "青色", "石墨灰"],
+    es: ["Color de acento", "Azul", "Morado", "Rosa", "Rojo", "Naranja", "Verde", "Turquesa", "Grafito"],
+    ar: ["لون التمييز", "أزرق", "بنفسجي", "وردي", "أحمر", "برتقالي", "أخضر", "فيروزي", "رمادي داكن"],
+    hy: ["Շեշտադրման գույն", "Կապույտ", "Մանուշակագույն", "Վարդագույն", "Կարմիր", "Նարնջագույն", "Կանաչ", "Փիրուզագույն", "Գրաֆիտե"]
+  };
+  Object.keys(accentTranslations).forEach(function (locale) {
+    translations[locale].accentColor = accentTranslations[locale][0];
+    liquidAccents.forEach(function (accent, index) { translations[locale]["accent" + accent.charAt(0).toUpperCase() + accent.slice(1)] = accentTranslations[locale][index+1]; });
+  });
   const extraTaskTranslations = {
     ru: { subject: "Предмет (необязательно)", noFilteredTasks: "По выбранным фильтрам заданий нет." },
     en: { subject: "Subject (optional)", noFilteredTasks: "No tasks match these filters." },
@@ -295,6 +308,8 @@
   const addReminderTimeEl = document.getElementById("add-reminder-time");
   const themeButtons = Array.from(document.querySelectorAll(".theme-option"));
   const liquidThemeStylesheet = document.getElementById("liquid-theme-stylesheet");
+  const liquidAccentSetting = document.getElementById("liquid-accent-setting");
+  const liquidAccentInputs = Array.from(document.querySelectorAll('.accent-option input[type="radio"]'));
   const languageSelectEl = document.getElementById("language-select");
 
   let editingId = null;
@@ -305,6 +320,9 @@
   let settingsOriginalLanguage = language;
   let designTheme = "liquid";
   let settingsOriginalTheme = "liquid";
+  let liquidAccent = "blue";
+  let settingsOriginalAccent = "blue";
+  let appearanceTouched = false;
   let languageTouched = false;
   let analyticsData = null;
   let calendarMonth = new Date().getFullYear() + "-" + String(new Date().getMonth() + 1).padStart(2, "0");
@@ -370,6 +388,15 @@
   themeButtons.forEach(function (button) {
     button.addEventListener("click", function () {
       designTheme = button.dataset.theme;
+      appearanceTouched = true;
+      applyDesignTheme();
+    });
+  });
+  liquidAccentInputs.forEach(function (input) {
+    input.addEventListener("change", function () {
+      if (!input.checked) return;
+      liquidAccent = input.value;
+      appearanceTouched = true;
       applyDesignTheme();
     });
   });
@@ -447,6 +474,7 @@
     hideSettingsError();
     language = settingsOriginalLanguage;
     designTheme = settingsOriginalTheme;
+    liquidAccent = settingsOriginalAccent;
     applyDesignTheme();
     languageTouched = false;
     applyLanguage();
@@ -461,7 +489,7 @@
       showSettingsError(t("timeRequired"));
       return;
     }
-    saveSettings(reminderTimes, language, designTheme);
+    saveSettings(reminderTimes, language, designTheme, liquidAccent);
   });
 
   function openAddForm() {
@@ -538,13 +566,19 @@
     languageTouched = false;
     settingsOriginalLanguage = language;
     settingsOriginalTheme = designTheme;
+    settingsOriginalAccent = liquidAccent;
+    appearanceTouched = false;
     settingsFormEl.classList.remove("hidden");
     reminderTimesEl.replaceChildren();
     apiFetch("/api/settings")
       .then(function (settings) {
         renderReminderTimes((settings && settings.reminder_times) || ["09:00"]);
-        designTheme = (settings && settings.design_theme) || "liquid";
-        settingsOriginalTheme = designTheme;
+        settingsOriginalTheme = (settings && settings.design_theme) || "liquid";
+        settingsOriginalAccent = (settings && settings.liquid_accent) || "blue";
+        if (!appearanceTouched) {
+          designTheme = settingsOriginalTheme;
+          liquidAccent = settingsOriginalAccent;
+        }
         applyDesignTheme();
         if (!languageTouched) {
           settingsOriginalLanguage = (settings && settings.language) || language;
@@ -554,21 +588,20 @@
       })
       .catch(function () {
         renderReminderTimes(["09:00"]);
-        designTheme = "liquid";
-        settingsOriginalTheme = designTheme;
         applyDesignTheme();
         settingsOriginalLanguage = language;
       });
   }
 
-  function saveSettings(reminderTimes, selectedLanguage, selectedTheme) {
+  function saveSettings(reminderTimes, selectedLanguage, selectedTheme, selectedAccent) {
     const submitButton = settingsFormEl.querySelector('button[type="submit"]');
     submitButton.disabled = true;
-    apiFetch("/api/settings", { method: "PUT", body: JSON.stringify({ reminder_times: reminderTimes, language: selectedLanguage, design_theme: selectedTheme }) })
+    apiFetch("/api/settings", { method: "PUT", body: JSON.stringify({ reminder_times: reminderTimes, language: selectedLanguage, design_theme: selectedTheme, liquid_accent: selectedAccent }) })
       .then(function () {
         haptic("notificationSuccess");
         settingsOriginalLanguage = selectedLanguage;
         settingsOriginalTheme = selectedTheme;
+        settingsOriginalAccent = selectedAccent;
         languageTouched = false;
         settingsFormEl.classList.add("hidden");
       })
@@ -582,8 +615,13 @@
 
   function applyDesignTheme() {
     if (designTheme !== "classic" && designTheme !== "liquid") designTheme = "liquid";
+    if (!liquidAccents.includes(liquidAccent)) liquidAccent = "blue";
     liquidThemeStylesheet.disabled = designTheme !== "liquid";
     document.body.dataset.theme = designTheme;
+    document.body.dataset.accent = liquidAccent;
+    liquidAccentSetting.classList.toggle("hidden", designTheme !== "liquid");
+    liquidAccentSetting.disabled = designTheme !== "liquid";
+    liquidAccentInputs.forEach(function (input) { input.checked = input.value === liquidAccent; });
     themeButtons.forEach(function (button) {
       const selected = button.dataset.theme === designTheme;
       button.classList.toggle("active", selected);
@@ -632,6 +670,8 @@
         language = results[2].language || telegramLanguage();
         designTheme = results[2].design_theme || "liquid";
         settingsOriginalTheme = designTheme;
+        liquidAccent = results[2].liquid_accent || "blue";
+        settingsOriginalAccent = liquidAccent;
         applyDesignTheme();
         settingsOriginalLanguage = language;
         languageTouched = false;

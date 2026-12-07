@@ -442,6 +442,16 @@ type apiSettings struct {
 	ReminderTimes []string `json:"reminder_times"` // HH:MM, 24h
 	Language      string   `json:"language"`
 	DesignTheme   string   `json:"design_theme"`
+	LiquidAccent  string   `json:"liquid_accent"`
+}
+
+func validLiquidAccent(value string) bool {
+	switch value {
+	case "blue", "purple", "pink", "red", "orange", "green", "teal", "graphite":
+		return true
+	default:
+		return false
+	}
 }
 
 func (b *Bot) handleSettings(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -459,9 +469,10 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 	var timesJSON string
 	var language string
 	var theme string
+	var accent string
 	err := b.db.QueryRowContext(r.Context(),
-		`SELECT array_to_json(reminder_times)::text, language, design_theme FROM user_settings WHERE chat_id = $1`, userID,
-	).Scan(&timesJSON, &language, &theme)
+		`SELECT array_to_json(reminder_times)::text, language, design_theme, liquid_accent FROM user_settings WHERE chat_id = $1`, userID,
+	).Scan(&timesJSON, &language, &theme, &accent)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			log.Printf("get settings: %v", err)
@@ -469,6 +480,7 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 			return
 		}
 		timesJSON, language, theme = `["09:00:00"]`, telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "liquid"
+		accent = "blue"
 	}
 	var dbTimes []string
 	if err := json.Unmarshal([]byte(timesJSON), &dbTimes); err != nil {
@@ -488,7 +500,7 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 		}
 		dbTimes[i] = parsed.Format("15:04")
 	}
-	writeJSON(w, apiSettings{ReminderTimes: dbTimes, Language: language, DesignTheme: theme})
+	writeJSON(w, apiSettings{ReminderTimes: dbTimes, Language: language, DesignTheme: theme, LiquidAccent: accent})
 }
 
 func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -527,11 +539,17 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		http.Error(w, "design_theme must be classic or liquid", http.StatusBadRequest)
 		return
 	}
+	req.LiquidAccent = strings.TrimSpace(req.LiquidAccent)
+	if req.LiquidAccent != "" && !validLiquidAccent(req.LiquidAccent) {
+		http.Error(w, "unsupported liquid_accent", http.StatusBadRequest)
+		return
+	}
 	language := req.Language
 	theme := req.DesignTheme
-	if language == "" || theme == "" {
-		var currentLanguage, currentTheme string
-		err := b.db.QueryRowContext(r.Context(), `SELECT language, design_theme FROM user_settings WHERE chat_id = $1`, userID).Scan(&currentLanguage, &currentTheme)
+	accent := req.LiquidAccent
+	if language == "" || theme == "" || accent == "" {
+		var currentLanguage, currentTheme, currentAccent string
+		err := b.db.QueryRowContext(r.Context(), `SELECT language, design_theme, liquid_accent FROM user_settings WHERE chat_id = $1`, userID).Scan(&currentLanguage, &currentTheme, &currentAccent)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			log.Printf("get settings before update: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
@@ -539,6 +557,7 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		}
 		if errors.Is(err, sql.ErrNoRows) {
 			currentLanguage, currentTheme = telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "liquid"
+			currentAccent = "blue"
 		}
 		if language == "" {
 			language = currentLanguage
@@ -546,21 +565,24 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		if theme == "" {
 			theme = currentTheme
 		}
+		if accent == "" {
+			accent = currentAccent
+		}
 	}
 	_, err := b.db.ExecContext(r.Context(), `
-		INSERT INTO user_settings (chat_id, reminder_hour, reminder_minute, reminder_times, language, design_theme, updated_at)
-		VALUES ($1, $2, $3, string_to_array($4, ',')::time[], $5, $6, now())
+		INSERT INTO user_settings (chat_id, reminder_hour, reminder_minute, reminder_times, language, design_theme, liquid_accent, updated_at)
+		VALUES ($1, $2, $3, string_to_array($4, ',')::time[], $5, $6, $7, now())
 		ON CONFLICT (chat_id) DO UPDATE SET
 			reminder_hour = $2, reminder_minute = $3,
 			reminder_times = string_to_array($4, ',')::time[],
-			language = $5, design_theme = $6, updated_at = now()`,
-		userID, mustParseClock(times[0]), mustParseClockMinute(times[0]), strings.Join(times, ","), language, theme)
+			language = $5, design_theme = $6, liquid_accent = $7, updated_at = now()`,
+		userID, mustParseClock(times[0]), mustParseClockMinute(times[0]), strings.Join(times, ","), language, theme, accent)
 	if err != nil {
 		log.Printf("put settings: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, apiSettings{ReminderTimes: times, Language: language, DesignTheme: theme})
+	writeJSON(w, apiSettings{ReminderTimes: times, Language: language, DesignTheme: theme, LiquidAccent: accent})
 }
 
 // telegramLanguageFromInitData reads the locale from Telegram's authenticated
