@@ -105,6 +105,7 @@ func TestValidateSchedule(t *testing.T) {
 		{"invalid time", func(r *eventScheduleRequest) { r.Schedule = []scheduleSlot{{1, "24:00"}} }},
 		{"noncanonical time", func(r *eventScheduleRequest) { r.Schedule = []scheduleSlot{{1, "9:00"}} }},
 		{"missing title", func(r *eventScheduleRequest) { r.Title = " " }},
+		{"invalid priority", func(r *eventScheduleRequest) { v := "urgent"; r.Priority = &v }},
 		{"past month", func(r *eventScheduleRequest) { r.Month = "2026-11" }},
 		{"too far", func(r *eventScheduleRequest) { r.Month = "2028-01" }},
 		{"invalid month", func(r *eventScheduleRequest) { r.Month = "2026-13" }},

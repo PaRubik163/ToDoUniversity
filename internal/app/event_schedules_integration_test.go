@@ -52,7 +52,8 @@ func TestCalendarSchedulePostgresLifecycle(t *testing.T) {
 	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
 	b := &Bot{db: db, config: config.Config{Timezone: loc}}
 	reminder := 60
-	req := eventScheduleRequest{Title: "Lecture", Month: month.Format("2006-01"), Schedule: []scheduleSlot{{1, "09:00"}, {4, "15:30"}}, ReminderMinutes: &reminder}
+	priority := "high"
+	req := eventScheduleRequest{Title: "Lecture", Priority: &priority, Month: month.Format("2006-01"), Schedule: []scheduleSlot{{1, "09:00"}, {4, "15:30"}}, ReminderMinutes: &reminder}
 	data, err := json.Marshal(req)
 	if err != nil {
 		t.Fatal(err)
@@ -106,6 +107,10 @@ func TestCalendarSchedulePostgresLifecycle(t *testing.T) {
 	if count() != len(want) {
 		t.Fatalf("renewal duplicated or missed occurrences: %d want %d", count(), len(want))
 	}
+	var wrongPriority int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM calendar_events WHERE schedule_id=$1 AND priority<>'high'`, result.ID).Scan(&wrongPriority); err != nil || wrongPriority != 0 {
+		t.Fatalf("recurring priority was lost: %d %v", wrongPriority, err)
+	}
 	var first, second int64
 	rows, err := db.QueryContext(ctx, `SELECT id FROM calendar_events WHERE schedule_id=$1 ORDER BY id LIMIT 2`, result.ID)
 	if err != nil {
@@ -131,6 +136,10 @@ func TestCalendarSchedulePostgresLifecycle(t *testing.T) {
 	var moved bool
 	if err := db.QueryRowContext(ctx, `SELECT scheduled_for<>event_at FROM calendar_events WHERE id=$1`, first).Scan(&moved); err != nil || !moved {
 		t.Fatalf("occurrence key changed: %v", err)
+	}
+	var movedPriority string
+	if err := db.QueryRowContext(ctx, `SELECT priority FROM calendar_events WHERE id=$1`, first).Scan(&movedPriority); err != nil || movedPriority != "high" {
+		t.Fatalf("rescheduling changed priority: %s %v", movedPriority, err)
 	}
 	w = httptest.NewRecorder()
 	b.handleEventSchedules(w, httptest.NewRequest(http.MethodGet, "/api/event-schedules", nil), 42)

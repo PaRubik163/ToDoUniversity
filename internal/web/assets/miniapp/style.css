@@ -506,6 +506,17 @@ body {
 .calendar-date.selected { border-color: var(--olive); background: var(--olive); color: white; }
 .calendar-dot { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; transform: translateX(-50%); border-radius: 50%; background: var(--brass); }
 .calendar-date.selected .calendar-dot { background: #fff; }
+.calendar-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.calendar-controls label { color: var(--muted); font-size: 12px; font-weight: 600; }
+.calendar-controls select { min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); color: var(--ink); font: inherit; font-size: 13px; }
+.calendar-priority-help { margin: 0 0 16px; color: var(--red); font-size: 11px; line-height: 1.5; }
+.calendar-date.has-important { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.calendar-date.has-important.selected { background: var(--olive); color: #fff; box-shadow: 0 0 0 2px var(--red); }
+.calendar-date.has-important .calendar-dot { background: var(--red); }
+.calendar-date.has-important.selected .calendar-dot { background: #fff; }
+.calendar-important { position: absolute; top: 2px; right: 4px; color: var(--red); font-size: 10px; font-weight: 800; line-height: 1; }
+.calendar-date.has-important.selected .calendar-important { color: #fff; }
+.item[data-priority="high"]::before { background: var(--red); }
 .calendar-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 19px 0 11px; padding-top: 14px; border-top: 1px solid var(--line); }
 .calendar-day-heading h2 { margin: 3px 0 0; font: 600 21px/1.1 "Cormorant Garamond", Georgia, serif; text-transform: capitalize; }
 .calendar-kicker { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }

@@ -18,6 +18,7 @@ type scheduleSlot struct {
 }
 
 type eventScheduleRequest struct {
+	Priority        *string        `json:"priority"`
 	Title           string         `json:"title"`
 	Month           string         `json:"month"`
 	Schedule        []scheduleSlot `json:"schedule"`
@@ -25,6 +26,7 @@ type eventScheduleRequest struct {
 }
 
 type eventSchedule struct {
+	Priority        string         `json:"priority"`
 	ID              int64          `json:"id"`
 	Title           string         `json:"title"`
 	Month           string         `json:"month"`
@@ -33,6 +35,9 @@ type eventSchedule struct {
 }
 
 func validateSchedule(req eventScheduleRequest, loc *time.Location, now time.Time) (time.Time, error) {
+	if _, err := calendarPriority(req.Priority); err != nil {
+		return time.Time{}, err
+	}
 	month, err := time.ParseInLocation("2006-01", req.Month, loc)
 	current := time.Date(now.In(loc).Year(), now.In(loc).Month(), 1, 0, 0, 0, 0, loc)
 	if err != nil || month.Format("2006-01") != req.Month || month.Before(current) || month.After(current.AddDate(1, 0, 0)) {
@@ -92,14 +97,14 @@ func scheduleOccurrences(from, to time.Time, slots []scheduleSlot, reminderMinut
 	return result, nil
 }
 
-func (b *Bot) insertScheduleOccurrences(ctx context.Context, tx *sql.Tx, id, userID int64, title string, from, to time.Time, slots []scheduleSlot, reminder *int) (int, error) {
+func (b *Bot) insertScheduleOccurrences(ctx context.Context, tx *sql.Tx, id, userID int64, title, priority string, from, to time.Time, slots []scheduleSlot, reminder *int) (int, error) {
 	items, err := scheduleOccurrences(from, to, slots, reminder)
 	if err != nil {
 		return 0, err
 	}
 	for _, item := range items {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO calendar_events (chat_id,title,event_at,reminder_at,schedule_id,scheduled_for)
-			VALUES ($1,$2,$3,$4,$5,$3) ON CONFLICT (schedule_id,scheduled_for) WHERE schedule_id IS NOT NULL DO NOTHING`, userID, title, item.at, item.reminderAt, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO calendar_events (chat_id,title,event_at,reminder_at,schedule_id,scheduled_for,priority)
+			VALUES ($1,$2,$3,$4,$5,$3,$6) ON CONFLICT (schedule_id,scheduled_for) WHERE schedule_id IS NOT NULL DO NOTHING`, userID, title, item.at, item.reminderAt, id, priority); err != nil {
 			return 0, err
 		}
 	}
@@ -110,7 +115,7 @@ func (b *Bot) insertScheduleOccurrences(ctx context.Context, tx *sql.Tx, id, use
 func (b *Bot) handleEventSchedules(w http.ResponseWriter, r *http.Request, userID int64) {
 	switch r.Method {
 	case http.MethodGet:
-		rows, err := b.db.QueryContext(r.Context(), `SELECT id,title,to_char(start_month,'YYYY-MM'),schedule,reminder_minutes FROM calendar_schedules WHERE chat_id=$1 AND active ORDER BY id`, userID)
+		rows, err := b.db.QueryContext(r.Context(), `SELECT id,title,to_char(start_month,'YYYY-MM'),schedule,reminder_minutes,priority FROM calendar_schedules WHERE chat_id=$1 AND active ORDER BY id`, userID)
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
@@ -120,7 +125,7 @@ func (b *Bot) handleEventSchedules(w http.ResponseWriter, r *http.Request, userI
 		for rows.Next() {
 			var item eventSchedule
 			var data []byte
-			if err := rows.Scan(&item.ID, &item.Title, &item.Month, &data, &item.ReminderMinutes); err != nil {
+			if err := rows.Scan(&item.ID, &item.Title, &item.Month, &data, &item.ReminderMinutes, &item.Priority); err != nil {
 				http.Error(w, "database error", http.StatusInternalServerError)
 				return
 			}
@@ -147,6 +152,7 @@ func (b *Bot) handleEventSchedules(w http.ResponseWriter, r *http.Request, userI
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		priority, _ := calendarPriority(req.Priority) // Validated with the schedule above.
 		tx, err := b.db.BeginTx(r.Context(), nil)
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
@@ -159,14 +165,14 @@ func (b *Bot) handleEventSchedules(w http.ResponseWriter, r *http.Request, userI
 			return
 		}
 		var id int64
-		err = tx.QueryRowContext(r.Context(), `INSERT INTO calendar_schedules (chat_id,title,start_month,schedule,reminder_minutes,generated_through)
-			VALUES ($1,$2,$3::date,$4::jsonb,$5,$3::date) RETURNING id`, userID, req.Title, month.Format("2006-01-02"), string(data), req.ReminderMinutes).Scan(&id)
+		err = tx.QueryRowContext(r.Context(), `INSERT INTO calendar_schedules (chat_id,title,start_month,schedule,reminder_minutes,generated_through,priority)
+			VALUES ($1,$2,$3::date,$4::jsonb,$5,$3::date,$6) RETURNING id`, userID, req.Title, month.Format("2006-01-02"), string(data), req.ReminderMinutes, priority).Scan(&id)
 		if err != nil {
 			log.Printf("create calendar schedule: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
-		count, err := b.insertScheduleOccurrences(r.Context(), tx, id, userID, req.Title, month, month.AddDate(0, 1, 0), req.Schedule, req.ReminderMinutes)
+		count, err := b.insertScheduleOccurrences(r.Context(), tx, id, userID, req.Title, priority, month, month.AddDate(0, 1, 0), req.Schedule, req.ReminderMinutes)
 		if err != nil {
 			log.Printf("create scheduled events: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
@@ -261,10 +267,11 @@ func (b *Bot) extendEventSchedule(ctx context.Context, id int64, end time.Time) 
 	defer tx.Rollback()
 	var userID int64
 	var title string
+	var priority string
 	var data []byte
 	var from time.Time
 	var reminder *int
-	err = tx.QueryRowContext(ctx, `SELECT chat_id,title,schedule,generated_through,reminder_minutes FROM calendar_schedules WHERE id=$1 AND active FOR UPDATE`, id).Scan(&userID, &title, &data, &from, &reminder)
+	err = tx.QueryRowContext(ctx, `SELECT chat_id,title,schedule,generated_through,reminder_minutes,priority FROM calendar_schedules WHERE id=$1 AND active FOR UPDATE`, id).Scan(&userID, &title, &data, &from, &reminder, &priority)
 	if err == sql.ErrNoRows {
 		return nil
 	}
@@ -279,7 +286,7 @@ func (b *Bot) extendEventSchedule(ctx context.Context, id int64, end time.Time) 
 	if err := json.Unmarshal(data, &slots); err != nil {
 		return err
 	}
-	if _, err := b.insertScheduleOccurrences(ctx, tx, id, userID, title, from, end, slots, reminder); err != nil {
+	if _, err := b.insertScheduleOccurrences(ctx, tx, id, userID, title, priority, from, end, slots, reminder); err != nil {
 		return err
 	}
 	return tx.Commit()

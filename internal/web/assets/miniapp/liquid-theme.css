@@ -140,6 +140,10 @@ body[data-theme="liquid"] .calendar-date.selected {
 }
 body[data-theme="liquid"] .calendar-dot { bottom: 5px; width: 4px; height: 4px; background: var(--olive); }
 body[data-theme="liquid"] .calendar-date.selected .calendar-dot { background: #fff; }
+body[data-theme="liquid"] .calendar-date.has-important { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+body[data-theme="liquid"] .calendar-date.has-important.selected { background: #007aff; color: #fff; box-shadow: 0 0 0 2px var(--red), 0 4px 12px rgba(0,122,255,.18); }
+body[data-theme="liquid"] .calendar-controls select { background: var(--glass-control); border-radius: 14px; }
+body[data-theme="liquid"] .calendar-controls select:focus-visible { outline: 3px solid var(--olive); outline-offset: 3px; }
 body[data-theme="liquid"] .calendar-day-heading { margin-top: 22px; padding-top: 20px; }
 body[data-theme="liquid"] .calendar-kicker { font-size: 10px; font-weight: 600; letter-spacing: .06em; }
 body[data-theme="liquid"] .calendar-day-heading h2 { margin-top: 6px; font-size: 19px; font-weight: 650; }
@@ -154,6 +158,7 @@ body[data-theme="liquid"] .item {
   box-shadow: 0 3px 14px rgba(49,74,120,.04);
 }
 body[data-theme="liquid"] .item::before { top: 21px; bottom: 21px; width: 3px; border-radius: 4px; background: var(--olive); }
+body[data-theme="liquid"] .item[data-priority="high"]::before { background: var(--red); }
 body[data-theme="liquid"] .item-subject { color: var(--olive); font-size: 10px; letter-spacing: .045em; }
 body[data-theme="liquid"] .item-title { margin-bottom: 7px; font-size: 15px; font-weight: 600; }
 body[data-theme="liquid"] :is(.calendar-event .item-deadline, .item-deadline.today, .item-deadline.soon) { color: var(--muted); }

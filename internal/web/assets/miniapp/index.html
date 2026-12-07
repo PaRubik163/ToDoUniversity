@@ -9,12 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<link id="neon-theme-stylesheet" rel="stylesheet" href="neon-theme.css" disabled>
-<link id="liquid-theme-stylesheet" rel="stylesheet" href="liquid-theme.css" disabled>
+<link id="liquid-theme-stylesheet" rel="stylesheet" href="liquid-theme.css">
 </head>
-<body>
+<body data-theme="liquid">
 <div class="app">
   <header class="header">
     <h1 id="app-title" data-i18n="appTitle">Задания</h1>
@@ -50,7 +48,6 @@
       <span class="language-label" data-i18n="designLabel">Оформление</span>
       <div class="language-picker theme-picker" role="group" aria-label="Оформление" data-i18n-aria="designLabel">
         <button class="theme-option" type="button" data-theme="classic" data-i18n="designClassic">Обычное</button>
-        <button class="theme-option" type="button" data-theme="neon" data-i18n="designNeon">Неоновое</button>
         <button class="theme-option" type="button" data-theme="liquid" data-i18n="designLiquid">Liquid Glass</button>
       </div>
     </div>
@@ -100,6 +97,7 @@
   <form id="event-form" class="add-form hidden">
     <p class="form-title" data-i18n="newEvent">Новое событие</p>
     <label><span data-i18n="eventTitle">Событие</span><input id="event-title" type="text" maxlength="300" required></label>
+    <label><span data-i18n="priorityLabel">Важность</span><select id="event-priority"><option value="low" data-i18n="priorityLow">Низкая</option><option value="medium" selected data-i18n="priorityMedium">Обычная</option><option value="high" data-i18n="priorityHigh">Срочная</option></select></label>
     <label id="event-permanent-toggle" class="permanent-toggle"><span data-i18n="makePermanent">Сделать постоянной</span><input id="event-permanent" type="checkbox" role="switch" aria-controls="event-schedule-fields" aria-expanded="false"></label>
     <fieldset id="event-once-fields" class="event-once-fields">
       <label><span data-i18n="eventDateTime">Дата и время</span><input id="event-date-time" type="datetime-local" required></label>
@@ -124,10 +122,11 @@
   </nav>
 
   <div id="task-filters" class="task-filters hidden">
-    <select id="priority-filter" aria-label="Фильтр по важности" data-i18n-aria="priorityFilterAria"><option value="all" data-i18n="filterAllPriorities">Любая важность</option><option value="low" data-i18n="priorityLow">Низкая</option><option value="medium" data-i18n="priorityMedium">Обычная</option><option value="high" data-i18n="priorityHigh">Срочная</option></select>
     <input id="note-filter" type="search" placeholder="Поиск по заметкам" data-i18n-placeholder="noteFilterPlaceholder">
   </div>
   <section id="calendar" class="calendar-panel" aria-label="Календарь">
+    <div class="calendar-controls"><label for="priority-filter" data-i18n="priorityFilterAria">Фильтр по важности</label><select id="priority-filter"><option value="all" data-i18n="filterAllPriorities">Любая важность</option><option value="high" data-i18n="priorityHigh">Срочная</option><option value="medium" data-i18n="priorityMedium">Обычная</option><option value="low" data-i18n="priorityLow">Низкая</option></select></div>
+    <p class="calendar-priority-help" data-i18n="urgentDaysHelp">! — есть невыполненные срочные задачи</p>
     <div class="month-filter"><button id="calendar-prev" class="month-arrow" type="button" aria-label="Предыдущий месяц">&#8249;</button><strong id="calendar-month" class="calendar-month"></strong><button id="calendar-next" class="month-arrow" type="button" aria-label="Следующий месяц">&#8250;</button></div>
     <div id="calendar-grid" class="calendar-grid"></div>
     <details id="permanent-schedules" class="permanent-schedules hidden"><summary data-i18n="permanentTasks">Постоянные задачи</summary><ul id="permanent-schedule-list" class="list"></ul></details>

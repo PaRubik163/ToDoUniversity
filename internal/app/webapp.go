@@ -468,7 +468,7 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
-		timesJSON, language, theme = `["09:00:00"]`, telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "classic"
+		timesJSON, language, theme = `["09:00:00"]`, telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "liquid"
 	}
 	var dbTimes []string
 	if err := json.Unmarshal([]byte(timesJSON), &dbTimes); err != nil {
@@ -523,8 +523,8 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		return
 	}
 	req.DesignTheme = strings.TrimSpace(req.DesignTheme)
-	if req.DesignTheme != "" && req.DesignTheme != "classic" && req.DesignTheme != "neon" && req.DesignTheme != "liquid" {
-		http.Error(w, "design_theme must be classic, neon or liquid", http.StatusBadRequest)
+	if req.DesignTheme != "" && req.DesignTheme != "classic" && req.DesignTheme != "liquid" {
+		http.Error(w, "design_theme must be classic or liquid", http.StatusBadRequest)
 		return
 	}
 	language := req.Language
@@ -538,7 +538,7 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 			return
 		}
 		if errors.Is(err, sql.ErrNoRows) {
-			currentLanguage, currentTheme = telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "classic"
+			currentLanguage, currentTheme = telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "liquid"
 		}
 		if language == "" {
 			language = currentLanguage

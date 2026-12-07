@@ -6,7 +6,7 @@
       appTitle: "Задания", settingsAria: "Настройки", addTaskAria: "Добавить задание",
       settingsTitle: "Настройки", reminderDaysLabel: "Напоминать за", days14: "14 дней", days7: "7 дней", days3: "3 дня", days1: "1 день",
       reminderTimesLabel: "Время напоминаний каждый день", addReminderTime: "Добавить время", removeReminderTime: "Удалить время", languageLabel: "Язык",
-      designLabel: "Оформление", designClassic: "Обычное", designNeon: "Неоновое",
+      designLabel: "Оформление", designClassic: "Обычное",
       cancel: "Отмена", save: "Сохранить", saveChanges: "Сохранить изменения",
       newTask: "Новое задание", subject: "Предмет", subjectPlaceholder: "Необязательно: например, математика",
       task: "Задание", taskPlaceholder: "Практическая 1", deadline: "Дедлайн",
@@ -35,7 +35,7 @@
       appTitle: "Tasks", settingsAria: "Settings", addTaskAria: "Add task",
       settingsTitle: "Settings", reminderDaysLabel: "Remind me", days14: "14 days before", days7: "7 days before", days3: "3 days before", days1: "1 day before",
       reminderTimesLabel: "Reminder times each day", addReminderTime: "Add time", removeReminderTime: "Remove time", languageLabel: "Language",
-      designLabel: "Appearance", designClassic: "Default", designNeon: "Neon",
+      designLabel: "Appearance", designClassic: "Default",
       cancel: "Cancel", save: "Save", saveChanges: "Save changes",
       newTask: "New task", subject: "Subject (optional)", subjectPlaceholder: "For example, mathematics (optional)",
       task: "Task", taskPlaceholder: "Assignment 1", deadline: "Deadline",
@@ -62,7 +62,7 @@
     zh: {
       appTitle: "任务", settingsAria: "设置", addTaskAria: "添加任务", settingsTitle: "设置", reminderDaysLabel: "提前提醒",
       days14: "提前14天", days7: "提前7天", days3: "提前3天", days1: "提前1天", reminderTimesLabel: "每日提醒时间",
-      addReminderTime: "添加时间", removeReminderTime: "删除时间", languageLabel: "语言", designLabel: "外观", designClassic: "经典", designNeon: "霓虹",
+      addReminderTime: "添加时间", removeReminderTime: "删除时间", languageLabel: "语言", designLabel: "外观", designClassic: "经典",
       cancel: "取消", save: "保存", saveChanges: "保存更改", newTask: "新任务", subject: "课程", subjectPlaceholder: "软件开发",
       task: "任务", taskPlaceholder: "作业1", deadline: "截止日期", sectionsAria: "任务分类", uncompleted: "待办", completed: "已完成",
       overdue: "已逾期", analytics: "统计", previousMonth: "上个月", nextMonth: "下个月", analyticsMonth: "统计月份",
@@ -78,7 +78,7 @@
     es: {
       appTitle: "Tareas", settingsAria: "Ajustes", addTaskAria: "Añadir tarea", settingsTitle: "Ajustes", reminderDaysLabel: "Avisar con",
       days14: "14 días antes", days7: "7 días antes", days3: "3 días antes", days1: "1 día antes", reminderTimesLabel: "Hora diaria de los avisos",
-      addReminderTime: "Añadir hora", removeReminderTime: "Quitar hora", languageLabel: "Idioma", designLabel: "Apariencia", designClassic: "Clásico", designNeon: "Neón",
+      addReminderTime: "Añadir hora", removeReminderTime: "Quitar hora", languageLabel: "Idioma", designLabel: "Apariencia", designClassic: "Clásico",
       cancel: "Cancelar", save: "Guardar", saveChanges: "Guardar cambios", newTask: "Nueva tarea", subject: "Asignatura", subjectPlaceholder: "Desarrollo de software",
       task: "Tarea", taskPlaceholder: "Práctica 1", deadline: "Fecha límite", sectionsAria: "Secciones de tareas", uncompleted: "Pendientes", completed: "Completadas",
       overdue: "Atrasadas", analytics: "Estadísticas", previousMonth: "Mes anterior", nextMonth: "Mes siguiente", analyticsMonth: "Mes de estadísticas",
@@ -94,7 +94,7 @@
     ar: {
       appTitle: "المهام", settingsAria: "الإعدادات", addTaskAria: "إضافة مهمة", settingsTitle: "الإعدادات", reminderDaysLabel: "التذكير قبل",
       days14: "قبل 14 يومًا", days7: "قبل 7 أيام", days3: "قبل 3 أيام", days1: "قبل يوم", reminderTimesLabel: "وقت التذكير اليومي",
-      addReminderTime: "إضافة وقت", removeReminderTime: "حذف الوقت", languageLabel: "اللغة", designLabel: "المظهر", designClassic: "كلاسيكي", designNeon: "نيون",
+      addReminderTime: "إضافة وقت", removeReminderTime: "حذف الوقت", languageLabel: "اللغة", designLabel: "المظهر", designClassic: "كلاسيكي",
       cancel: "إلغاء", save: "حفظ", saveChanges: "حفظ التغييرات", newTask: "مهمة جديدة", subject: "المادة", subjectPlaceholder: "تطوير البرمجيات",
       task: "المهمة", taskPlaceholder: "واجب 1", deadline: "الموعد النهائي", sectionsAria: "أقسام المهام", uncompleted: "قيد الإنجاز", completed: "مكتملة",
       overdue: "متأخرة", analytics: "الإحصاءات", previousMonth: "الشهر السابق", nextMonth: "الشهر التالي", analyticsMonth: "شهر الإحصاءات",
@@ -110,7 +110,7 @@
     hy: {
       appTitle: "Առաջադրանքներ", settingsAria: "Կարգավորումներ", addTaskAria: "Ավելացնել առաջադրանք", settingsTitle: "Կարգավորումներ", reminderDaysLabel: "Հիշեցնել առաջ",
       days14: "14 օր առաջ", days7: "7 օր առաջ", days3: "3 օր առաջ", days1: "1 օր առաջ", reminderTimesLabel: "Ամենօրյա հիշեցման ժամերը",
-      addReminderTime: "Ավելացնել ժամ", removeReminderTime: "Հեռացնել ժամը", languageLabel: "Լեզու", designLabel: "Տեսք", designClassic: "Դասական", designNeon: "Նեոնային",
+      addReminderTime: "Ավելացնել ժամ", removeReminderTime: "Հեռացնել ժամը", languageLabel: "Լեզու", designLabel: "Տեսք", designClassic: "Դասական",
       cancel: "Չեղարկել", save: "Պահպանել", saveChanges: "Պահպանել փոփոխությունները", newTask: "Նոր առաջադրանք", subject: "Առարկա", subjectPlaceholder: "Ծրագրային ապահովման մշակում",
       task: "Առաջադրանք", taskPlaceholder: "Գործնական աշխատանք 1", deadline: "Վերջնաժամկետ", sectionsAria: "Առաջադրանքների բաժիններ", uncompleted: "Չկատարված", completed: "Կատարված",
       overdue: "Ժամկետանց", analytics: "Վիճակագրություն", previousMonth: "Նախորդ ամիս", nextMonth: "Հաջորդ ամիս", analyticsMonth: "Վիճակագրության ամիս",
@@ -147,6 +147,15 @@
     hy: { makePermanent: "Դարձնել մշտական", permanentSchedule: "Ժամանակացույց", scheduleStartMonth: "Սկսած ամսից", scheduleHelp: "Ընտրեք շաբաթվա օրերը և յուրաքանչյուրի ժամը։ Առաջադրանքները ստեղծվում են ամսվա 1-ից մինչև վերջ և ինքնաբերաբար շարունակվում։", scheduleReminder: "Հիշեցնել յուրաքանչյուր առաջադրանքից առաջ", remindAtStart: "Սկզբում", remind15: "15 րոպե առաջ", remind30: "30 րոպե առաջ", remind60: "Մեկ ժամ առաջ", remindDay: "Մեկ օր առաջ", permanentTasks: "Մշտական առաջադրանքներ", stopSchedule: "Դադարեցնել կրկնությունը", stopScheduleConfirm: "Դադարեցնե՞լ ժամանակացույցը։ Ապագա չկատարված իրադարձությունները կջնջվեն, անցածներն ու կատարվածները կպահպանվեն։", scheduleChooseDay: "Ընտրեք առնվազն մեկ օր և յուրաքանչյուր ընտրված օրվա ժամը։", scheduleFrom: "Սկսած {month} · շարունակվում է ամեն ամիս", scheduleOccurrence: "Մշտական ժամանակացույցով" }
   };
   Object.keys(scheduleTranslations).forEach(function (locale) { Object.assign(translations[locale], scheduleTranslations[locale]); });
+  const priorityCalendarTranslations = {
+    ru: { urgentDaysHelp: "! — есть невыполненные срочные задачи", calendarDayTasks: "{date}: задач — {count}", urgentDay: "Есть невыполненные срочные задачи" },
+    en: { urgentDaysHelp: "! — unfinished urgent tasks", calendarDayTasks: "{date}: {count} tasks", urgentDay: "Has unfinished urgent tasks" },
+    zh: { urgentDaysHelp: "! — 有未完成的紧急任务", calendarDayTasks: "{date}：{count}个任务", urgentDay: "有未完成的紧急任务" },
+    es: { urgentDaysHelp: "! — hay tareas urgentes pendientes", calendarDayTasks: "{date}: {count} tareas", urgentDay: "Hay tareas urgentes pendientes" },
+    ar: { urgentDaysHelp: "! — مهام عاجلة غير مكتملة", calendarDayTasks: "{date}: {count} مهام", urgentDay: "توجد مهام عاجلة غير مكتملة" },
+    hy: { urgentDaysHelp: "! — կան չկատարված շտապ առաջադրանքներ", calendarDayTasks: "{date}՝ {count} առաջադրանք", urgentDay: "Կան չկատարված շտապ առաջադրանքներ" }
+  };
+  Object.keys(priorityCalendarTranslations).forEach(function (locale) { Object.assign(translations[locale], priorityCalendarTranslations[locale]); });
   const extraTaskTranslations = {
     ru: { subject: "Предмет (необязательно)", noFilteredTasks: "По выбранным фильтрам заданий нет." },
     en: { subject: "Subject (optional)", noFilteredTasks: "No tasks match these filters." },
@@ -227,6 +236,7 @@
   const eventEmptyEl = document.getElementById("event-empty");
   const eventFormEl = document.getElementById("event-form");
   const eventTitleInput = document.getElementById("event-title");
+  const eventPriorityInput = document.getElementById("event-priority");
   const eventDateInput = document.getElementById("event-date-time");
   const eventReminderInput = document.getElementById("event-reminder-at");
   const eventErrorEl = document.getElementById("event-error");
@@ -284,7 +294,6 @@
   const reminderTimesEl = document.getElementById("reminder-times");
   const addReminderTimeEl = document.getElementById("add-reminder-time");
   const themeButtons = Array.from(document.querySelectorAll(".theme-option"));
-  const neonThemeStylesheet = document.getElementById("neon-theme-stylesheet");
   const liquidThemeStylesheet = document.getElementById("liquid-theme-stylesheet");
   const languageSelectEl = document.getElementById("language-select");
 
@@ -294,8 +303,8 @@
   let selectedMonth = "";
   let language = telegramLanguage();
   let settingsOriginalLanguage = language;
-  let designTheme = "classic";
-  let settingsOriginalTheme = "classic";
+  let designTheme = "liquid";
+  let settingsOriginalTheme = "liquid";
   let languageTouched = false;
   let analyticsData = null;
   let calendarMonth = new Date().getFullYear() + "-" + String(new Date().getMonth() + 1).padStart(2, "0");
@@ -534,7 +543,7 @@
     apiFetch("/api/settings")
       .then(function (settings) {
         renderReminderTimes((settings && settings.reminder_times) || ["09:00"]);
-        designTheme = (settings && settings.design_theme) || "classic";
+        designTheme = (settings && settings.design_theme) || "liquid";
         settingsOriginalTheme = designTheme;
         applyDesignTheme();
         if (!languageTouched) {
@@ -545,7 +554,7 @@
       })
       .catch(function () {
         renderReminderTimes(["09:00"]);
-        designTheme = "classic";
+        designTheme = "liquid";
         settingsOriginalTheme = designTheme;
         applyDesignTheme();
         settingsOriginalLanguage = language;
@@ -572,8 +581,7 @@
   }
 
   function applyDesignTheme() {
-    const neon = designTheme === "neon";
-    neonThemeStylesheet.disabled = !neon;
+    if (designTheme !== "classic" && designTheme !== "liquid") designTheme = "liquid";
     liquidThemeStylesheet.disabled = designTheme !== "liquid";
     document.body.dataset.theme = designTheme;
     themeButtons.forEach(function (button) {
@@ -622,7 +630,7 @@
       .then(function (results) {
         homeworkItems = results[0] || [];
         language = results[2].language || telegramLanguage();
-        designTheme = results[2].design_theme || "classic";
+        designTheme = results[2].design_theme || "liquid";
         settingsOriginalTheme = designTheme;
         applyDesignTheme();
         settingsOriginalLanguage = language;
@@ -795,8 +803,19 @@
 
   function fetchCalendarEvents() { return apiFetch("/api/events?month=" + encodeURIComponent(calendarMonth)); }
 
+  function taskPriority(item) { return item.priority || "medium"; }
+  function matchesCalendarPriority(item) { return priorityFilter.value === "all" || taskPriority(item) === priorityFilter.value; }
+  function priorityBadge(item) {
+    const value = taskPriority(item);
+    const badge = document.createElement("p"); badge.className = "item-priority priority-" + value;
+    badge.textContent = (value === "high" ? "! " : "") + t("priority" + value.charAt(0).toUpperCase() + value.slice(1));
+    return badge;
+  }
+
   function renderCalendar() {
     renderPermanentSchedules();
+    const visibleEvents = calendarEvents.filter(matchesCalendarPriority);
+    const visibleTasks = homeworkItems.filter(matchesCalendarPriority);
     const p = calendarMonth.split("-");
     const year = Number(p[0]), month = Number(p[1]) - 1;
     calendarMonthEl.textContent = new Date(year, month, 1).toLocaleDateString(languageLocale(), { month: "long", year: "numeric" });
@@ -810,17 +829,20 @@
     for (let day = 1; day <= days; day++) {
       const key = calendarMonth + "-" + String(day).padStart(2, "0");
       const button = document.createElement("button");
-      button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "");
-      const count = calendarEvents.filter(function (item) { return eventDateKey(item) === key; }).length + homeworkItems.filter(function (item) { return item.deadline === key; }).length;
-      button.innerHTML = "<span>" + day + "</span>" + (count ? '<i class="calendar-dot" aria-label="' + count + '"></i>' : "");
+      const entries = visibleEvents.filter(function (item) { return eventDateKey(item) === key; }).concat(visibleTasks.filter(function (item) { return item.deadline === key; }));
+      const important = entries.some(function (item) { return taskPriority(item) === "high" && !item.completed; });
+      button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "") + (important ? " has-important" : "");
+      button.setAttribute("aria-pressed", String(key === selectedCalendarDate));
+      button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:entries.length}) + (important ? ". " + t("urgentDay") : ""));
+      button.innerHTML = "<span>" + day + "</span>" + (entries.length ? '<i class="calendar-dot" aria-hidden="true"></i>' : "") + (important ? '<span class="calendar-important" aria-hidden="true">!</span>' : "");
       button.addEventListener("click", function () { selectedCalendarDate = key; renderCalendar(); });
       calendarGridEl.appendChild(button);
     }
     calendarDayTitleEl.textContent = formatDate(selectedCalendarDate);
-    const dayItems = calendarEvents.filter(function (item) { return eventDateKey(item) === selectedCalendarDate; });
-    const dayTasks = homeworkItems.filter(function (item) { return item.deadline === selectedCalendarDate; });
+    const dayItems = visibleEvents.filter(function (item) { return eventDateKey(item) === selectedCalendarDate; });
+    const dayTasks = visibleTasks.filter(function (item) { return item.deadline === selectedCalendarDate; });
     eventListEl.replaceChildren();
-    eventEmptyEl.textContent = t("noEvents");
+    eventEmptyEl.textContent = t(priorityFilter.value === "all" ? "noEvents" : "noFilteredTasks");
     eventEmptyEl.classList.toggle("hidden", dayItems.length + dayTasks.length > 0);
     dayItems.forEach(function (item) { eventListEl.appendChild(renderCalendarEvent(item)); });
     dayTasks.forEach(function (item) { eventListEl.appendChild(renderItem(item)); });
@@ -832,11 +854,13 @@
 
   function renderCalendarEvent(item) {
     const li = document.createElement("li"); li.className = "item calendar-event" + (item.completed ? " is-done" : "");
+    li.dataset.priority = taskPriority(item);
     const body = document.createElement("div"); body.className = "item-body";
     const title = document.createElement("p"); title.className = "item-title"; title.textContent = item.title;
     const details = document.createElement("p"); details.className = "item-deadline later";
     details.textContent = item.event_at.slice(11, 16) + " · " + (item.reminder_at ? t("reminderAtDisplay", { date: formatDate(item.reminder_at.slice(0, 10)), time: item.reminder_at.slice(11, 16) }) : t("noReminder"));
     body.append(title, details);
+    body.appendChild(priorityBadge(item));
     if (item.schedule_id) { const badge = document.createElement("p"); badge.className = "item-recurrence"; badge.textContent = "↻ " + t("scheduleOccurrence"); body.appendChild(badge); }
     if (item.completed && item.completed_at) { const done = document.createElement("p"); done.className = "item-completed"; done.textContent = t("doneDate", { date: formatDate(item.completed_at.slice(0, 10)) }); body.appendChild(done); }
     const actions = document.createElement("div"); actions.className = "item-actions";
@@ -925,7 +949,7 @@
       const times = document.createElement("p"); times.className = "schedule-summary";
       times.textContent = item.schedule.slice().sort(function (a,b) { return a.weekday-b.weekday; }).map(function (slot) { return weekdayName(slot.weekday, true) + " " + slot.time; }).join(" · ");
       const from = document.createElement("p"); from.className = "schedule-summary"; from.textContent = t("scheduleFrom", {month: formatMonth(item.month)});
-      body.append(title, times, from);
+      body.append(title, priorityBadge(item), times, from);
       const stop = document.createElement("button"); stop.type = "button"; stop.className = "button secondary"; stop.textContent = t("stopSchedule");
       stop.addEventListener("click", function () {
         askForConfirmation(t("stopScheduleConfirm")).then(function (yes) {
@@ -961,6 +985,7 @@
     editingEventId = item.id;
     eventPermanentInput.checked = false; eventPermanentToggle.classList.add("hidden"); updateEventScheduleMode();
     eventTitleInput.value = item.title;
+    eventPriorityInput.value = taskPriority(item);
     eventDateInput.value = item.event_at.slice(0, 16);
     eventReminderInput.value = item.reminder_at ? item.reminder_at.slice(0, 16) : "";
     eventErrorEl.classList.add("hidden"); eventErrorEl.textContent = "";
@@ -971,7 +996,7 @@
   function submitEvent(event) {
     event.preventDefault();
     const recurring = !editingEventId && eventPermanentInput.checked;
-    let payload = { title: eventTitleInput.value.trim(), event_at: eventDateInput.value, reminder_at: eventReminderInput.value };
+    let payload = { title: eventTitleInput.value.trim(), priority: eventPriorityInput.value, event_at: eventDateInput.value, reminder_at: eventReminderInput.value };
     let destinationDate = payload.event_at.slice(0,10);
     if (recurring) {
       const slots = Array.from(eventScheduleDays.children).filter(function (row) { return row.querySelector('input[type="checkbox"]').checked; }).map(function (row) {
@@ -980,7 +1005,7 @@
       if (!slots.length || slots.some(function (slot) { return !slot.time; })) {
         eventErrorEl.textContent = t("scheduleChooseDay"); eventErrorEl.classList.remove("hidden"); return;
       }
-      payload = { title: payload.title, month: eventScheduleMonth.value, schedule: slots, reminder_minutes: eventScheduleReminder.value === "" ? null : Number(eventScheduleReminder.value) };
+      payload = { title: payload.title, priority: payload.priority, month: eventScheduleMonth.value, schedule: slots, reminder_minutes: eventScheduleReminder.value === "" ? null : Number(eventScheduleReminder.value) };
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(payload.month)) { eventErrorEl.textContent = t("fillAll"); eventErrorEl.classList.remove("hidden"); return; }
       const parts = payload.month.split("-").map(Number);
       const first = new Date(parts[0],parts[1]-1,1);
@@ -994,6 +1019,7 @@
     submit.disabled = true; eventErrorEl.classList.add("hidden");
     apiFetch(url, { method: editingEventId ? "PUT" : "POST", body: JSON.stringify(payload) }).then(function () {
       editingEventId = null;
+      priorityFilter.value = "all";
       eventFormEl.classList.add("hidden"); calendarMonth = destinationDate.slice(0,7); selectedCalendarDate = destinationDate; return loadHomework();
     }).catch(function (err) { eventErrorEl.textContent = t("eventError") + err.message; eventErrorEl.classList.remove("hidden"); }).finally(function () { submit.disabled = false; });
   }
@@ -1188,6 +1214,7 @@
     const li = document.createElement("li");
     li.className = "item";
     li.dataset.taskId = String(item.id);
+    li.dataset.priority = taskPriority(item);
     if (currentSection !== "calendar") enableTaskReordering(li, item);
 
     const body = document.createElement("div");
