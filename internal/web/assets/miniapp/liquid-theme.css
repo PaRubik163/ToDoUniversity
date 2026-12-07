@@ -1,0 +1,275 @@
+/* Liquid Glass: native system type, luminous material, quiet blue accents.
+   Opaque surfaces are the fallback when backdrop filtering is unavailable. */
+body[data-theme="liquid"] {
+  color-scheme: light;
+  --paper: #edf2fb;
+  --paper-deep: #e3eaf7;
+  --surface: #f7f9fd;
+  --surface-raised: #fff;
+  --ink: #1d2433;
+  --muted: #59677d;
+  --line: rgba(62, 85, 123, .14);
+  --olive: #0066d6;
+  --olive-soft: rgba(0, 102, 214, .10);
+  --brass: #835521;
+  --brass-soft: rgba(180, 119, 45, .10);
+  --wine: #7354bb;
+  --red: #bd354b;
+  --red-soft: rgba(189, 53, 75, .09);
+  --green: #24744d;
+  --green-soft: rgba(36, 116, 77, .10);
+  --glass: #f5f8fe;
+  --glass-control: #fff;
+  --glass-edge: rgba(255, 255, 255, .86);
+  --glass-shadow: 0 16px 48px rgba(49, 74, 120, .09), inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .3);
+  --shadow: 0 8px 24px rgba(49, 74, 120, .07);
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 4% 5%, rgba(162, 193, 255, .68), transparent 49%),
+    radial-gradient(ellipse at 95% 38%, rgba(196, 180, 247, .50), transparent 49%),
+    radial-gradient(ellipse at 14% 88%, rgba(171, 224, 232, .52), transparent 48%),
+    radial-gradient(ellipse at 88% 100%, rgba(255, 214, 200, .48), transparent 44%),
+    #edf2fb;
+  background-attachment: fixed;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 400;
+  letter-spacing: -.015em;
+}
+
+body[data-theme="liquid"] .app { max-width: 660px; padding: 26px 22px 56px; }
+
+body[data-theme="liquid"] .header {
+  position: sticky;
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 20;
+  margin-bottom: 20px;
+  padding: 14px 16px 14px 22px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 30px;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+}
+
+body[data-theme="liquid"] :is(.header h1, .form-title, .calendar-month, .calendar-day-heading h2, .chart-panel h2, .analytics-day-header h2, .empty, .stat-card strong) {
+  font-family: inherit;
+  letter-spacing: -.035em;
+}
+body[data-theme="liquid"] .header h1 { font-size: 30px; font-weight: 700; line-height: 1.15; }
+body[data-theme="liquid"] .header-actions { gap: 6px; }
+body[data-theme="liquid"] :is(button, input, select, textarea, .date-picker-control, .month-picker-control, .chart-axis-label, .chart-date-label) { font-family: inherit; letter-spacing: inherit; }
+
+body[data-theme="liquid"] :is(.icon-button, .icon-action, .month-arrow) {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-control);
+  color: var(--olive);
+  box-shadow: 0 2px 7px rgba(40, 65, 110, .05), inset 0 1px 0 rgba(255,255,255,.6);
+  transition: background .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+body[data-theme="liquid"] #add-toggle {
+  border-color: transparent;
+  background: #007aff;
+  color: white;
+  box-shadow: 0 5px 16px rgba(0, 122, 255, .23), inset 0 1px 0 rgba(255,255,255,.3);
+  font-size: 27px;
+}
+body[data-theme="liquid"] .icon-button--ghost { color: var(--ink); }
+body[data-theme="liquid"] :is(.icon-button, .icon-action, .month-arrow):hover { background: var(--olive-soft); }
+body[data-theme="liquid"] #add-toggle:hover { background: #0067e0; }
+body[data-theme="liquid"] button:active { transform: scale(.97); }
+body[data-theme="liquid"] :is(button, input, textarea, select):focus-visible {
+  outline: 3px solid var(--olive);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+body[data-theme="liquid"] .status:empty { display: none; }
+body[data-theme="liquid"] .sections {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0 0 22px;
+  padding: 5px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 24px;
+  background: var(--glass);
+  box-shadow: var(--shadow);
+}
+body[data-theme="liquid"] .section-button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 19px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+body[data-theme="liquid"] .section-button.active {
+  border-color: var(--glass-edge);
+  background: var(--glass-control);
+  color: var(--olive);
+  box-shadow: 0 3px 10px rgba(49, 74, 120, .09), inset 0 1px 0 rgba(255,255,255,.65);
+}
+
+body[data-theme="liquid"] :is(.calendar-panel, .add-form, .chart-panel, .stat-card, .analytics-day-dialog) {
+  border: 1px solid var(--glass-edge);
+  border-radius: 28px;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+}
+body[data-theme="liquid"] .calendar-panel { padding: 22px; }
+body[data-theme="liquid"] .month-filter { gap: 10px; margin-bottom: 18px; }
+body[data-theme="liquid"] .calendar-month { min-width: 0; flex: 1; font-size: 21px; font-weight: 650; }
+body[data-theme="liquid"] .calendar-weekday { padding: 8px 0 10px; color: var(--muted); font-size: 10px; font-weight: 600; }
+body[data-theme="liquid"] .calendar-grid { gap: 5px; }
+body[data-theme="liquid"] .calendar-date {
+  min-height: 46px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background .2s ease, transform .2s ease;
+}
+body[data-theme="liquid"] .calendar-date:hover { border-color: transparent; background: var(--olive-soft); }
+body[data-theme="liquid"] .calendar-date.selected {
+  border-color: rgba(255,255,255,.45);
+  background: #007aff;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0,122,255,.22), inset 0 1px 0 rgba(255,255,255,.25);
+}
+body[data-theme="liquid"] .calendar-dot { bottom: 5px; width: 4px; height: 4px; background: var(--olive); }
+body[data-theme="liquid"] .calendar-date.selected .calendar-dot { background: #fff; }
+body[data-theme="liquid"] .calendar-day-heading { margin-top: 22px; padding-top: 20px; }
+body[data-theme="liquid"] .calendar-kicker { font-size: 10px; font-weight: 600; letter-spacing: .06em; }
+body[data-theme="liquid"] .calendar-day-heading h2 { margin-top: 6px; font-size: 19px; font-weight: 650; }
+body[data-theme="liquid"] .calendar-day-heading .button { flex: 0 0 auto; min-height: 44px; padding: 10px 15px; font-size: 12px; }
+
+body[data-theme="liquid"] .item {
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 21px;
+  background: var(--glass-control);
+  box-shadow: 0 3px 14px rgba(49,74,120,.04);
+}
+body[data-theme="liquid"] .item::before { top: 21px; bottom: 21px; width: 3px; border-radius: 4px; background: var(--olive); }
+body[data-theme="liquid"] .item-subject { color: var(--olive); font-size: 10px; letter-spacing: .045em; }
+body[data-theme="liquid"] .item-title { margin-bottom: 7px; font-size: 15px; font-weight: 600; }
+body[data-theme="liquid"] :is(.calendar-event .item-deadline, .item-deadline.today, .item-deadline.soon) { color: var(--muted); }
+body[data-theme="liquid"] .item-actions { display: grid; grid-template-columns: repeat(2,44px); gap: 6px; }
+body[data-theme="liquid"] .icon-action { font-size: 17px; }
+body[data-theme="liquid"] .complete-button { color: var(--green); }
+body[data-theme="liquid"] .delete-button { color: var(--red); }
+body[data-theme="liquid"] .complete-button.is-completed { background: var(--green-soft); border-color: var(--line); }
+body[data-theme="liquid"] .empty { margin: 28px 0 14px; font-size: 14px; line-height: 1.5; }
+
+body[data-theme="liquid"] .add-form { gap: 18px; padding: 24px; }
+body[data-theme="liquid"] .form-title { font-size: 23px; font-weight: 650; line-height: 1.25; }
+body[data-theme="liquid"] :is(.add-form label, .reminder-setting legend, .language-label) {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-theme="liquid"] :is(.add-form input:not([type="range"]):not([type="checkbox"]), .add-form select, .add-form textarea, .date-picker-control, .month-picker-control, .weekday-picker, .task-filters input, .task-filters select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  border-color: var(--line);
+  border-radius: 14px;
+  background: var(--glass-control);
+  color: var(--ink);
+  font-size: 14px;
+}
+body[data-theme="liquid"] .language-select { border-radius: 14px !important; background-color: var(--glass-control) !important; font-family: inherit !important; }
+body[data-theme="liquid"] .add-form input#field-deadline { min-height: 0; background: transparent; }
+body[data-theme="liquid"] :is(input,textarea)::placeholder { color: var(--muted); opacity: .8; }
+body[data-theme="liquid"] input[type="checkbox"] { accent-color: var(--olive); }
+body[data-theme="liquid"] .add-form input[type="range"] { --reminder-color: var(--olive); }
+body[data-theme="liquid"] .button { min-height: 46px; border-radius: 16px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+body[data-theme="liquid"] .button.primary { border-color: transparent; background: #007aff; color: #fff; box-shadow: 0 4px 12px rgba(0,122,255,.16); }
+body[data-theme="liquid"] .button.primary:hover { background: #0067e0; }
+body[data-theme="liquid"] .button.secondary { border-color: var(--line); background: var(--glass-control); color: var(--olive); }
+body[data-theme="liquid"] .theme-setting { gap: 10px; }
+body[data-theme="liquid"] .theme-picker { width: 100%; padding: 4px; gap: 4px; border-radius: 18px; background: var(--olive-soft); }
+body[data-theme="liquid"] .theme-option { flex: 1; min-height: 42px; padding: 8px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: var(--muted); font-size: 12px; }
+body[data-theme="liquid"] .theme-option.active { border-color: var(--glass-edge); background: var(--glass-control); color: var(--olive); box-shadow: 0 2px 7px rgba(49,74,120,.08); }
+
+body[data-theme="liquid"] .stat-card { min-height: 108px; padding: 18px; border-radius: 22px; }
+body[data-theme="liquid"] .stat-card span { font-size: 12px; font-weight: 500; }
+body[data-theme="liquid"] .stat-card strong { font-size: 36px; font-weight: 650; font-variant-numeric: tabular-nums; }
+body[data-theme="liquid"] .chart-panel { margin-top: 16px; padding: 20px 16px 16px; }
+body[data-theme="liquid"] .chart-panel h2 { font-size: 19px; font-weight: 600; }
+body[data-theme="liquid"] .line-chart--week .chart-line { stroke: var(--wine); }
+body[data-theme="liquid"] .line-chart--week .chart-point { fill: var(--wine); }
+body[data-theme="liquid"] .line-chart--month .chart-line { stroke: var(--olive); }
+body[data-theme="liquid"] .line-chart--month .chart-point { fill: var(--olive); }
+body[data-theme="liquid"] .chart-grid-line { stroke: var(--line); }
+body[data-theme="liquid"] .chart-scroll { scrollbar-color: var(--line) transparent; }
+body[data-theme="liquid"] :is(.confirm-dialog, .link-code-dialog) { border-radius: 28px; }
+body[data-theme="liquid"] :is(.confirm-dialog, .link-code-dialog) .add-form { margin: 0; }
+body[data-theme="liquid"] dialog::backdrop { background: rgba(27,42,70,.24); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+body[data-theme="liquid"] .link-code-value { border-radius: 14px; }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body[data-theme="liquid"] { --glass: rgba(255,255,255,.55); --glass-control: rgba(255,255,255,.66); }
+  body[data-theme="liquid"] :is(.header, .sections, .calendar-panel, .add-form, .stat-card, .chart-panel, .analytics-day-dialog) {
+    -webkit-backdrop-filter: blur(28px) saturate(155%);
+    backdrop-filter: blur(28px) saturate(155%);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body[data-theme="liquid"] {
+    color-scheme: dark;
+    --paper: #101724; --paper-deep: #182237;
+    --surface: #202b40; --surface-raised: #28354c;
+    --ink: #f0f4fc; --muted: #b1bed3; --line: rgba(190,209,240,.17);
+    --olive: #80baff; --olive-soft: rgba(111,171,255,.14);
+    --brass: #e3bb87; --brass-soft: rgba(227,187,135,.13);
+    --wine: #c5b0ff; --red: #ff9aa7; --red-soft: rgba(255,154,167,.12);
+    --green: #86d6ac; --green-soft: rgba(134,214,172,.13);
+    --glass: #202b40; --glass-control: #2b3850; --glass-edge: rgba(208,225,255,.19);
+    --glass-shadow: 0 16px 48px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.10);
+    --shadow: 0 8px 24px rgba(0,0,0,.13);
+    background:
+      radial-gradient(ellipse at 0% 0%, rgba(48,85,154,.55), transparent 55%),
+      radial-gradient(ellipse at 100% 55%, rgba(85,62,136,.40), transparent 55%),
+      radial-gradient(ellipse at 0% 100%, rgba(32,101,110,.30), transparent 55%), #101724;
+    background-attachment: fixed;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    body[data-theme="liquid"] { --glass: rgba(30,41,62,.70); --glass-control: rgba(64,82,112,.46); }
+  }
+}
+
+@media (max-width: 440px) {
+  body[data-theme="liquid"] .app { padding: 18px 12px 36px; }
+  body[data-theme="liquid"] .header { padding: 12px; border-radius: 26px; gap: 8px; }
+  body[data-theme="liquid"] .header h1 { font-size: 26px; }
+  body[data-theme="liquid"] .header-actions { gap: 4px; }
+  body[data-theme="liquid"] .calendar-panel { padding: 16px 12px; border-radius: 26px; }
+  body[data-theme="liquid"] .calendar-grid { gap: 2px; }
+  body[data-theme="liquid"] .calendar-date { min-height: 44px; border-radius: 14px; }
+  body[data-theme="liquid"] .calendar-month { font-size: 18px; }
+  body[data-theme="liquid"] .calendar-day-heading { flex-wrap: wrap; }
+  body[data-theme="liquid"] .item { padding: 14px 12px; gap: 8px; }
+  body[data-theme="liquid"] .add-form { padding: 20px 16px; }
+}
+
+@media (max-width: 370px) {
+  body[data-theme="liquid"] .header { flex-wrap: wrap; }
+  body[data-theme="liquid"] .header-actions { margin-inline-start: auto; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body[data-theme="liquid"] { --glass: var(--surface); --glass-control: var(--surface-raised); }
+  body[data-theme="liquid"] :is(.header, .sections, .calendar-panel, .add-form, .stat-card, .chart-panel, .analytics-day-dialog),
+  body[data-theme="liquid"] dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="liquid"] *, body[data-theme="liquid"] *::before, body[data-theme="liquid"] *::after { transition: none !important; animation: none !important; }
+  body[data-theme="liquid"] button:active { transform: none; }
+}

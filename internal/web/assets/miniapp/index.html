@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link id="neon-theme-stylesheet" rel="stylesheet" href="neon-theme.css" disabled>
+<link id="liquid-theme-stylesheet" rel="stylesheet" href="liquid-theme.css" disabled>
 </head>
 <body>
 <div class="app">
@@ -30,7 +31,6 @@
     <fieldset class="reminder-setting">
       <legend data-i18n="reminderTimesLabel">Время напоминаний каждый день</legend>
       <div id="reminder-times" class="reminder-times"></div>
-      <p class="setting-help" data-i18n="recommendationsScheduleInfo">Ежедневный план в Telegram приходит в первое время из списка выше.</p>
       <button type="button" id="add-reminder-time" class="button secondary add-reminder-time" data-i18n="addReminderTime">Добавить время</button>
     </fieldset>
     <div class="language-setting">
@@ -51,6 +51,7 @@
       <div class="language-picker theme-picker" role="group" aria-label="Оформление" data-i18n-aria="designLabel">
         <button class="theme-option" type="button" data-theme="classic" data-i18n="designClassic">Обычное</button>
         <button class="theme-option" type="button" data-theme="neon" data-i18n="designNeon">Неоновое</button>
+        <button class="theme-option" type="button" data-theme="liquid" data-i18n="designLiquid">Liquid Glass</button>
       </div>
     </div>
     <div class="form-actions">
@@ -108,17 +109,15 @@
   <p id="status" class="status"></p>
 
   <nav class="sections" aria-label="Разделы заданий" data-i18n-aria="sectionsAria">
-    <button class="section-button active" type="button" data-section="uncompleted" data-i18n="uncompleted">Несделанные</button>
-    <button class="section-button" type="button" data-section="overdue" data-i18n="overdue">Просроченные</button>
+    <button class="section-button active" type="button" data-section="calendar" data-i18n="calendar">Календарь</button>
     <button class="section-button" type="button" data-section="analytics" data-i18n="analytics">Аналитика</button>
-    <button class="section-button" type="button" data-section="calendar" data-i18n="calendar">Постоянные</button>
   </nav>
 
-  <div id="task-filters" class="task-filters">
+  <div id="task-filters" class="task-filters hidden">
     <select id="priority-filter" aria-label="Фильтр по важности" data-i18n-aria="priorityFilterAria"><option value="all" data-i18n="filterAllPriorities">Любая важность</option><option value="low" data-i18n="priorityLow">Низкая</option><option value="medium" data-i18n="priorityMedium">Обычная</option><option value="high" data-i18n="priorityHigh">Срочная</option></select>
     <input id="note-filter" type="search" placeholder="Поиск по заметкам" data-i18n-placeholder="noteFilterPlaceholder">
   </div>
-  <section id="calendar" class="calendar-panel hidden" aria-label="Календарь">
+  <section id="calendar" class="calendar-panel" aria-label="Календарь">
     <div class="month-filter"><button id="calendar-prev" class="month-arrow" type="button" aria-label="Предыдущий месяц">&#8249;</button><strong id="calendar-month" class="calendar-month"></strong><button id="calendar-next" class="month-arrow" type="button" aria-label="Следующий месяц">&#8250;</button></div>
     <div id="calendar-grid" class="calendar-grid"></div>
     <div class="calendar-day-heading"><div><span class="calendar-kicker" data-i18n="eventsForDay">События дня</span><h2 id="calendar-day-title"></h2></div><button type="button" id="calendar-add-event" class="button primary" data-i18n="addEvent">+ Событие</button></div>
@@ -144,12 +143,6 @@
       <article class="stat-card"><span data-i18n="uncompletedTotal">Несделано всего</span><strong id="stat-uncompleted">0</strong></article>
       <article class="stat-card stat-card--overdue"><span data-i18n="overdueTotal">Просрочено</span><strong id="stat-overdue">0</strong></article>
     </div>
-    <section class="chart-panel recommendation-panel">
-      <div class="recommendation-heading"><h2 data-i18n="recommendationTitle">Советы по планированию</h2><button id="recommendations-button" class="button secondary" type="button" data-i18n="recommendationsButton">Получить советы</button></div>
-      <p class="recommendations-note" data-i18n="recommendationsPrivacy">Для персональных рекомендаций Google Gemini получит названия и предметы незавершённых задач, приоритеты, сроки и ближайшие события. Заметки к задачам не отправляются.</p>
-      <p id="recommendations-result" class="recommendations-result hidden" aria-live="polite"></p>
-      <p id="recommendations-error" class="recommendations-error hidden" role="alert"></p>
-    </section>
     <section class="chart-panel">
       <h2 data-i18n="currentWeek">Текущая неделя</h2>
       <div id="week-chart" class="line-chart line-chart--week"></div>
@@ -160,7 +153,7 @@
     </section>
   </section>
 
-  <ul id="list" class="list"></ul>
+  <ul id="list" class="list hidden"></ul>
 
   <p id="empty-state" class="empty hidden"></p>
   <dialog id="analytics-day-dialog" class="analytics-day-dialog" aria-labelledby="analytics-day-title">

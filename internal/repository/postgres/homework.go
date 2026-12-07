@@ -105,11 +105,13 @@ func (r *HomeworkRepository) SetCompleted(ctx context.Context, userID, id int64,
 	}
 	defer tx.Rollback()
 	result, err := tx.ExecContext(ctx, `
-		INSERT INTO homework_status (homework_id, is_completed, completed_at)
-		SELECT id, $1, CASE WHEN $1 THEN now() ELSE NULL END
+		INSERT INTO homework_status (homework_id, is_completed, completed_at, completed_deadline)
+		SELECT id, $1, CASE WHEN $1 THEN now() ELSE NULL END, CASE WHEN $1 THEN deadline ELSE NULL END
 		FROM homework WHERE id = $2 AND chat_id = $3
 		ON CONFLICT (homework_id) DO UPDATE SET
-			is_completed = EXCLUDED.is_completed, completed_at = EXCLUDED.completed_at`, completed, id, userID)
+			is_completed = EXCLUDED.is_completed,
+			completed_at = CASE WHEN EXCLUDED.is_completed THEN COALESCE(homework_status.completed_at,EXCLUDED.completed_at) ELSE NULL END,
+			completed_deadline = CASE WHEN EXCLUDED.is_completed THEN COALESCE(homework_status.completed_deadline,EXCLUDED.completed_deadline) ELSE NULL END`, completed, id, userID)
 	if err != nil {
 		return fmt.Errorf("set homework status: %w", err)
 	}

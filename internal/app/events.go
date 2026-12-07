@@ -145,6 +145,45 @@ func (b *Bot) handleEventItem(w http.ResponseWriter, r *http.Request, userID int
 		return
 	}
 	switch {
+	case r.Method == http.MethodPut && len(parts) == 2 && parts[1] == "reschedule":
+		var req struct {
+			EventAt string `json:"event_at"`
+		}
+		if json.NewDecoder(r.Body).Decode(&req) != nil {
+			http.Error(w, "invalid request body", http.StatusBadRequest)
+			return
+		}
+		at, err := time.ParseInLocation("2006-01-02T15:04", req.EventAt, b.config.Timezone)
+		if err != nil || at.Format("2006-01-02T15:04") != req.EventAt {
+			http.Error(w, "invalid event_at", http.StatusBadRequest)
+			return
+		}
+		tx, err := b.db.BeginTx(r.Context(), nil)
+		if err != nil {
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+		result, err := tx.ExecContext(r.Context(), `UPDATE calendar_events
+			SET reminder_at=reminder_at+($3::timestamptz-event_at), event_at=$3
+			WHERE id=$1 AND chat_id=$2 AND NOT is_completed`, id, userID, at)
+		if err != nil {
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
+		if n, _ := result.RowsAffected(); n == 0 {
+			http.Error(w, "open event not found", http.StatusNotFound)
+			return
+		}
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM calendar_event_reminder_log WHERE event_id=$1`, id); err != nil {
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
+		if err := tx.Commit(); err != nil {
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	case r.Method == http.MethodPut && len(parts) == 1:
 		if err := b.saveEventChanges(w, r, userID, id); err != nil {
 			return
@@ -157,7 +196,10 @@ func (b *Bot) handleEventItem(w http.ResponseWriter, r *http.Request, userID int
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
 		}
-		result, err := b.db.ExecContext(r.Context(), `UPDATE calendar_events SET is_completed=$3, completed_at=CASE WHEN $3 THEN now() ELSE NULL END WHERE id=$1 AND chat_id=$2`, id, userID, req.Completed)
+		result, err := b.db.ExecContext(r.Context(), `UPDATE calendar_events SET is_completed=$3,
+			completed_at=CASE WHEN $3 THEN COALESCE(completed_at,now()) ELSE NULL END,
+			completed_deadline=CASE WHEN $3 THEN COALESCE(completed_deadline,event_at) ELSE NULL END
+			WHERE id=$1 AND chat_id=$2`, id, userID, req.Completed)
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return

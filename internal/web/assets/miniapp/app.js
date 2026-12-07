@@ -13,9 +13,6 @@
       priorityLabel: "Важность", priorityLow: "Низкая", priorityMedium: "Обычная", priorityHigh: "Срочная", recurrenceLabel: "Повтор", recurrenceNone: "Не повторять", recurrenceDaily: "Каждый день", recurrenceWeekly: "Каждую неделю", recurrenceDaysLabel: "Дни недели", recurrenceChooseDay: "Выберите хотя бы один день недели.", weekdayMonday: "Пн", weekdayTuesday: "Вт", weekdayWednesday: "Ср", weekdayThursday: "Чт", weekdayFriday: "Пт", weekdaySaturday: "Сб", weekdaySunday: "Вс", recurrenceMonthly: "Каждый месяц", recurrenceBadge: "Повторяется", noteLabel: "Заметка", notePlaceholder: "Дополнительные детали", priorityFilterAria: "Фильтр по важности", filterAllPriorities: "Любая важность", noteFilterPlaceholder: "Поиск по заметкам", archive: "Архив", noArchive: "Архив пока пуст.", doneOnTime: "Выполнено в срок",
       sectionsAria: "Разделы заданий", uncompleted: "Несделанные", completed: "Сделанные",
       overdue: "Просроченные", analytics: "Аналитика", previousMonth: "Предыдущий месяц",
-      recommendationTitle: "Советы по планированию", recommendationsButton: "Получить советы", recommendationsLoading: "Анализирую статистику…", recommendationsError: "Не удалось получить рекомендации. Попробуйте позже.",
-      recommendationsPrivacy: "Для персональных рекомендаций Google Gemini получит названия и предметы незавершённых задач, приоритеты, сроки и ближайшие события. Заметки к задачам не отправляются.",
-      recommendationsScheduleInfo: "Ежедневный план в Telegram приходит в первое время из списка выше.",
       nextMonth: "Следующий месяц", analyticsMonth: "Месяц аналитики", doneThisWeek: "Сделано за неделю",
       doneThisMonth: "Сделано за месяц", uncompletedTotal: "Несделано всего", overdueTotal: "Просрочено",
       currentWeek: "Текущая неделя", loading: "Загрузка…",
@@ -32,7 +29,7 @@
       weekRange: "Неделя: {from} — {to}", monthGraphTitle: "Выполнено по дням — {month}",
       weekChartAria: "Выполненные задания за текущую неделю", monthChartAria: "Выполненные задания за выбранный месяц",
       chartCount: "{date}: {count}", dayTasksTitle: "Выполнено {date}", noDayTasks: "В этот день ничего не выполнено.", completedTask: "Задание", completedEvent: "Событие", restoreTask: "Вернуть в несделанные", eventHourUnit: "\u0447\u0430\u0441.",
-      calendar: "\u041f\u043e\u0441\u0442\u043e\u044f\u043d\u043d\u044b\u0435", newEvent: "\u041d\u043e\u0432\u043e\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u0435", editEvent: "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u043e\u0431\u044b\u0442\u0438\u0435", eventTitle: "\u0421\u043e\u0431\u044b\u0442\u0438\u0435", eventDateTime: "\u0414\u0430\u0442\u0430 \u0438 \u0432\u0440\u0435\u043c\u044f", remindHours: "\u041d\u0430\u043f\u043e\u043c\u043d\u0438\u0442\u044c \u0437\u0430 (\u0447\u0430\u0441\u043e\u0432)", eventsForDay: "\u0421\u043e\u0431\u044b\u0442\u0438\u044f \u0434\u043d\u044f", addEvent: "+ \u0421\u043e\u0431\u044b\u0442\u0438\u0435", noEvents: "\u041d\u0430 \u044d\u0442\u0443 \u0434\u0430\u0442\u0443 \u0441\u043e\u0431\u044b\u0442\u0438\u0439 \u043d\u0435\u0442.", eventDelete: "\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u044d\u0442\u043e \u0441\u043e\u0431\u044b\u0442\u0438\u0435?", eventError: "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c: ", eventDone: "\u0413\u043e\u0442\u043e\u0432\u043e", eventUndo: "\u0412\u0435\u0440\u043d\u0443\u0442\u044c", noReminder: "\u0411\u0435\u0437 \u043d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f"
+      calendar: "Календарь", newEvent: "\u041d\u043e\u0432\u043e\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u0435", editEvent: "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u043e\u0431\u044b\u0442\u0438\u0435", eventTitle: "\u0421\u043e\u0431\u044b\u0442\u0438\u0435", eventDateTime: "\u0414\u0430\u0442\u0430 \u0438 \u0432\u0440\u0435\u043c\u044f", remindHours: "\u041d\u0430\u043f\u043e\u043c\u043d\u0438\u0442\u044c \u0437\u0430 (\u0447\u0430\u0441\u043e\u0432)", eventsForDay: "\u0421\u043e\u0431\u044b\u0442\u0438\u044f \u0434\u043d\u044f", addEvent: "+ \u0421\u043e\u0431\u044b\u0442\u0438\u0435", noEvents: "\u041d\u0430 \u044d\u0442\u0443 \u0434\u0430\u0442\u0443 \u0441\u043e\u0431\u044b\u0442\u0438\u0439 \u043d\u0435\u0442.", eventDelete: "\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u044d\u0442\u043e \u0441\u043e\u0431\u044b\u0442\u0438\u0435?", eventError: "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c: ", eventDone: "\u0413\u043e\u0442\u043e\u0432\u043e", eventUndo: "\u0412\u0435\u0440\u043d\u0443\u0442\u044c", noReminder: "\u0411\u0435\u0437 \u043d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f"
     },
     en: {
       appTitle: "Tasks", settingsAria: "Settings", addTaskAria: "Add task",
@@ -45,9 +42,6 @@
       priorityLabel: "Priority", priorityLow: "Low", priorityMedium: "Normal", priorityHigh: "Urgent", recurrenceLabel: "Repeat", recurrenceNone: "Does not repeat", recurrenceDaily: "Every day", recurrenceWeekly: "Every week", recurrenceDaysLabel: "Days of the week", recurrenceChooseDay: "Choose at least one weekday.", weekdayMonday: "Mon", weekdayTuesday: "Tue", weekdayWednesday: "Wed", weekdayThursday: "Thu", weekdayFriday: "Fri", weekdaySaturday: "Sat", weekdaySunday: "Sun", recurrenceMonthly: "Every month", recurrenceBadge: "Repeats", noteLabel: "Note", notePlaceholder: "Extra details", priorityFilterAria: "Filter by priority", filterAllPriorities: "Any priority", noteFilterPlaceholder: "Search notes", archive: "Archive", noArchive: "The archive is empty.", doneOnTime: "Completed on time",
       sectionsAria: "Task sections", uncompleted: "To do", completed: "Done",
       overdue: "Overdue", analytics: "Analytics", previousMonth: "Previous month",
-      recommendationTitle: "Planning suggestions", recommendationsButton: "Get suggestions", recommendationsLoading: "Analyzing your statistics…", recommendationsError: "Could not get suggestions. Please try again later.",
-      recommendationsPrivacy: "For personalized suggestions, Google Gemini receives open task titles and subjects, priorities, deadlines, and upcoming events. Task notes are not sent.",
-      recommendationsScheduleInfo: "Your daily Telegram plan arrives at the first time listed above.",
       nextMonth: "Next month", analyticsMonth: "Analytics month", doneThisWeek: "Done this week",
       doneThisMonth: "Done this month", uncompletedTotal: "To do", overdueTotal: "Overdue",
       currentWeek: "Current week", loading: "Loading…",
@@ -141,6 +135,9 @@
   Object.keys(extraCalendarTranslations).forEach(function (locale) {
     Object.assign(translations[locale], extraCalendarTranslations[locale]);
   });
+  const rescheduleTranslations = { ru: "Перенести задачу", en: "Reschedule task", zh: "重新安排任务", es: "Reprogramar tarea", ar: "إعادة جدولة المهمة", hy: "Տեղափոխել առաջադրանքը" };
+  Object.keys(rescheduleTranslations).forEach(function (locale) { translations[locale].rescheduleTask = rescheduleTranslations[locale]; });
+  Object.keys(translations).forEach(function (locale) { translations[locale].designLiquid = "Liquid Glass"; });
   const extraTaskTranslations = {
     ru: { subject: "Предмет (необязательно)", noFilteredTasks: "По выбранным фильтрам заданий нет." },
     en: { subject: "Subject (optional)", noFilteredTasks: "No tasks match these filters." },
@@ -241,9 +238,6 @@
   const analyticsDayTitleEl = document.getElementById("analytics-day-title");
   const analyticsDayListEl = document.getElementById("analytics-day-list");
   const analyticsDayEmptyEl = document.getElementById("analytics-day-empty");
-  const recommendationsButtonEl = document.getElementById("recommendations-button");
-  const recommendationsResultEl = document.getElementById("recommendations-result");
-  const recommendationsErrorEl = document.getElementById("recommendations-error");
   document.getElementById("analytics-day-close").addEventListener("click", function () { analyticsDayDialogEl.close(); });
   analyticsDayDialogEl.addEventListener("click", function (event) { if (event.target === analyticsDayDialogEl) analyticsDayDialogEl.close(); });
 
@@ -273,10 +267,11 @@
   const addReminderTimeEl = document.getElementById("add-reminder-time");
   const themeButtons = Array.from(document.querySelectorAll(".theme-option"));
   const neonThemeStylesheet = document.getElementById("neon-theme-stylesheet");
+  const liquidThemeStylesheet = document.getElementById("liquid-theme-stylesheet");
   const languageSelectEl = document.getElementById("language-select");
 
   let editingId = null;
-  let currentSection = "uncompleted";
+  let currentSection = "calendar";
   let homeworkItems = [];
   let selectedMonth = "";
   let language = telegramLanguage();
@@ -370,14 +365,12 @@
   });
 
   addToggleEl.addEventListener("click", function () {
-    if (currentSection === "calendar") { openEventForm(); return; }
-    const wasHidden = formEl.classList.contains("hidden");
-    settingsFormEl.classList.add("hidden");
-    if (wasHidden) {
-      openAddForm();
-    } else {
-      formEl.classList.add("hidden");
+    if (currentSection !== "calendar") {
+      currentSection = "calendar";
+      sectionButtons.forEach(function (button) { button.classList.toggle("active", button.dataset.section === "calendar"); });
+      renderCurrentSection();
     }
+    openEventForm();
   });
 
   cancelAddEl.addEventListener("click", function () {
@@ -457,6 +450,7 @@
   }
 
   function openEditForm(item) {
+    eventFormEl.classList.add("hidden");
     editingId = item.id;
     hideFormError();
     subjectInput.value = item.subject;
@@ -560,6 +554,7 @@
   function applyDesignTheme() {
     const neon = designTheme === "neon";
     neonThemeStylesheet.disabled = !neon;
+    liquidThemeStylesheet.disabled = designTheme !== "liquid";
     document.body.dataset.theme = designTheme;
     themeButtons.forEach(function (button) {
       const selected = button.dataset.theme === designTheme;
@@ -748,7 +743,7 @@
   function renderCurrentSection() {
     const analyticsMode = currentSection === "analytics";
     const calendarMode = currentSection === "calendar";
-    addToggleEl.setAttribute("aria-label", calendarMode ? t("addEvent") : t("addTaskAria"));
+    addToggleEl.setAttribute("aria-label", t("addEvent"));
     analyticsEl.classList.toggle("hidden", !analyticsMode);
     calendarEl.classList.toggle("hidden", !calendarMode);
     listEl.classList.toggle("hidden", analyticsMode || calendarMode);
@@ -794,17 +789,19 @@
       const key = calendarMonth + "-" + String(day).padStart(2, "0");
       const button = document.createElement("button");
       button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "");
-      const count = calendarEvents.filter(function (item) { return eventDateKey(item) === key; }).length;
+      const count = calendarEvents.filter(function (item) { return eventDateKey(item) === key; }).length + homeworkItems.filter(function (item) { return item.deadline === key; }).length;
       button.innerHTML = "<span>" + day + "</span>" + (count ? '<i class="calendar-dot" aria-label="' + count + '"></i>' : "");
       button.addEventListener("click", function () { selectedCalendarDate = key; renderCalendar(); });
       calendarGridEl.appendChild(button);
     }
     calendarDayTitleEl.textContent = formatDate(selectedCalendarDate);
     const dayItems = calendarEvents.filter(function (item) { return eventDateKey(item) === selectedCalendarDate; });
+    const dayTasks = homeworkItems.filter(function (item) { return item.deadline === selectedCalendarDate; });
     eventListEl.replaceChildren();
     eventEmptyEl.textContent = t("noEvents");
-    eventEmptyEl.classList.toggle("hidden", dayItems.length > 0);
+    eventEmptyEl.classList.toggle("hidden", dayItems.length + dayTasks.length > 0);
     dayItems.forEach(function (item) { eventListEl.appendChild(renderCalendarEvent(item)); });
+    dayTasks.forEach(function (item) { eventListEl.appendChild(renderItem(item)); });
   }
 
   function eventDateKey(item) {
@@ -826,7 +823,43 @@
     edit.addEventListener("click", function () { openEventEditForm(item); });
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "icon-action delete-button"; remove.textContent = "×"; remove.setAttribute("aria-label", t("deleteTaskAria"));
     remove.addEventListener("click", function () { askForConfirmation(t("eventDelete")).then(function (yes) { if (yes) apiFetch("/api/events/" + item.id, { method: "DELETE" }).then(refreshEvents).then(loadAnalytics).catch(function (err) { setStatus(t("eventError") + err.message); }); }); });
-    actions.append(complete, edit, remove); li.append(body, actions); return li;
+    actions.append(complete, edit);
+    if (!item.completed) actions.appendChild(rescheduleButton(item, false));
+    actions.append(remove); li.append(body, actions); return li;
+  }
+
+  function rescheduleButton(item, legacy) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "icon-action";
+    button.textContent = "↗"; button.title = button.ariaLabel = t("rescheduleTask");
+    button.addEventListener("click", function () { openRescheduleDialog(item, legacy); });
+    return button;
+  }
+
+  function openRescheduleDialog(item, legacy) {
+    const dialog = document.createElement("dialog"); dialog.className = "confirm-dialog";
+    const form = document.createElement("form"); form.className = "add-form";
+    const title = document.createElement("p"); title.className = "form-title"; title.textContent = t("rescheduleTask") + ": " + item.title;
+    const label = document.createElement("label"); label.textContent = t("eventDateTime");
+    const input = document.createElement("input"); input.type = legacy ? "date" : "datetime-local"; input.required = true;
+    input.value = legacy ? item.deadline : item.event_at.slice(0, 16); label.appendChild(input);
+    const error = document.createElement("p"); error.className = "error"; error.setAttribute("role", "alert");
+    const actions = document.createElement("div"); actions.className = "form-actions";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "button secondary"; cancel.textContent = t("cancel");
+    const save = document.createElement("button"); save.type = "submit"; save.className = "button primary"; save.textContent = t("save");
+    cancel.addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("close", function () { dialog.remove(); });
+    actions.append(cancel, save); form.append(title, label, error, actions); dialog.appendChild(form); document.body.appendChild(dialog);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault(); save.disabled = true;
+      const payload = legacy ? Object.assign({}, item, { deadline: input.value }) : { event_at: input.value };
+      const path = legacy ? "/api/homework/" + item.id : "/api/events/" + item.id + "/reschedule";
+      apiFetch(path, { method: "PUT", body: JSON.stringify(payload) }).then(function () {
+        calendarMonth = input.value.slice(0, 7); selectedCalendarDate = input.value.slice(0, 10);
+        dialog.close(); loadHomework();
+      }).catch(function (err) { error.textContent = t("eventError") + err.message; save.disabled = false; });
+    });
+    dialog.showModal(); input.focus();
   }
 
   function openEventForm() {
@@ -841,6 +874,7 @@
   }
 
   function openEventEditForm(item) {
+    formEl.classList.add("hidden"); settingsFormEl.classList.add("hidden");
     editingEventId = item.id;
     eventTitleInput.value = item.title;
     eventDateInput.value = item.event_at.slice(0, 16);
@@ -906,23 +940,6 @@
       .then(renderAnalytics)
       .catch(function (err) { setStatus(t("loadAnalyticsError") + err.message); });
   }
-
-  recommendationsButtonEl.addEventListener("click", function () {
-    recommendationsButtonEl.disabled = true;
-    recommendationsResultEl.classList.remove("hidden");
-    recommendationsResultEl.textContent = t("recommendationsLoading");
-    recommendationsErrorEl.classList.add("hidden");
-    apiFetch("/api/analytics/recommendations", {
-      method: "POST",
-      body: JSON.stringify({ language: language, month: selectedMonth })
-    }).then(function (data) {
-      recommendationsResultEl.textContent = data.recommendations || "";
-    }).catch(function () {
-      recommendationsResultEl.classList.add("hidden");
-      recommendationsErrorEl.textContent = t("recommendationsError");
-      recommendationsErrorEl.classList.remove("hidden");
-    }).finally(function () { recommendationsButtonEl.disabled = false; });
-  });
 
   function shiftSelectedMonth(amount) {
     if (!selectedMonth) return;
@@ -1068,7 +1085,7 @@
     const li = document.createElement("li");
     li.className = "item";
     li.dataset.taskId = String(item.id);
-    enableTaskReordering(li, item);
+    if (currentSection !== "calendar") enableTaskReordering(li, item);
 
     const body = document.createElement("div");
     body.className = "item-body";
@@ -1139,6 +1156,7 @@
 
     actions.appendChild(completeButton);
     if (!item.completed) actions.appendChild(editButton);
+    if (!item.completed) actions.appendChild(rescheduleButton(item, true));
     actions.appendChild(deleteButton);
 
     li.appendChild(body);
@@ -1300,7 +1318,7 @@
       element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
     });
     languageSelectEl.value = language;
-    addToggleEl.setAttribute("aria-label", currentSection === "calendar" ? t("addEvent") : t("addTaskAria"));
+    addToggleEl.setAttribute("aria-label", t("addEvent"));
     updateMonthPickerLabel();
     document.querySelectorAll(".remove-reminder-time").forEach(function (button) {
       button.textContent = t("removeReminderTime");
