@@ -106,6 +106,9 @@ func (r *AuthRepository) LinkTelegramAccount(ctx context.Context, hash []byte, t
 	if _, err = tx.ExecContext(ctx, `UPDATE homework SET chat_id=$1 WHERE chat_id=$2`, telegramID, accountID); err != nil {
 		return err
 	}
+	if _, err = tx.ExecContext(ctx, `UPDATE calendar_schedules SET chat_id=$1 WHERE chat_id=$2`, telegramID, accountID); err != nil {
+		return err
+	}
 	if _, err = tx.ExecContext(ctx, `UPDATE calendar_events SET chat_id=$1 WHERE chat_id=$2`, telegramID, accountID); err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 )
 
 type calendarEvent struct {
+	ScheduleID    *int64 `json:"schedule_id,omitempty"`
 	ID            int64  `json:"id"`
 	Title         string `json:"title"`
 	EventAt       string `json:"event_at"`
@@ -34,7 +35,7 @@ func (b *Bot) handleEvents(w http.ResponseWriter, r *http.Request, userID int64)
 			http.Error(w, "month must be in YYYY-MM format", http.StatusBadRequest)
 			return
 		}
-		rows, err := b.db.QueryContext(r.Context(), `SELECT id, title, event_at, reminder_at, is_completed, completed_at FROM calendar_events WHERE chat_id = $1 AND event_at >= $2 AND event_at < $3 ORDER BY event_at`, userID, start, start.AddDate(0, 1, 0))
+		rows, err := b.db.QueryContext(r.Context(), `SELECT id, title, event_at, reminder_at, is_completed, completed_at, schedule_id FROM calendar_events WHERE chat_id = $1 AND event_at >= $2 AND event_at < $3 ORDER BY event_at, id`, userID, start, start.AddDate(0, 1, 0))
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
@@ -46,7 +47,7 @@ func (b *Bot) handleEvents(w http.ResponseWriter, r *http.Request, userID int64)
 			var at time.Time
 			var reminderAt *time.Time
 			var completedAt *time.Time
-			if err := rows.Scan(&item.ID, &item.Title, &at, &reminderAt, &item.Completed, &completedAt); err != nil {
+			if err := rows.Scan(&item.ID, &item.Title, &at, &reminderAt, &item.Completed, &completedAt, &item.ScheduleID); err != nil {
 				http.Error(w, "database error", http.StatusInternalServerError)
 				return
 			}

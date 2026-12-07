@@ -138,6 +138,15 @@
   const rescheduleTranslations = { ru: "Перенести задачу", en: "Reschedule task", zh: "重新安排任务", es: "Reprogramar tarea", ar: "إعادة جدولة المهمة", hy: "Տեղափոխել առաջադրանքը" };
   Object.keys(rescheduleTranslations).forEach(function (locale) { translations[locale].rescheduleTask = rescheduleTranslations[locale]; });
   Object.keys(translations).forEach(function (locale) { translations[locale].designLiquid = "Liquid Glass"; });
+  const scheduleTranslations = {
+    ru: { makePermanent: "Сделать постоянной", permanentSchedule: "Расписание", scheduleStartMonth: "Начиная с месяца", scheduleHelp: "Выберите дни и время для каждого дня. Задачи создаются с 1-го до 1-го следующего месяца и автоматически продлеваются.", scheduleReminder: "Напомнить перед каждой задачей", remindAtStart: "В момент начала", remind15: "За 15 минут", remind30: "За 30 минут", remind60: "За час", remindDay: "За день", permanentTasks: "Постоянные задачи", stopSchedule: "Остановить повторы", stopScheduleConfirm: "Остановить это расписание? Будущие невыполненные записи будут удалены. Прошедшие и выполненные сохранятся.", scheduleChooseDay: "Выберите хотя бы один день и укажите время для каждого выбранного дня.", scheduleFrom: "С {month} · продлевается каждый месяц", scheduleOccurrence: "По постоянному расписанию" },
+    en: { makePermanent: "Make recurring", permanentSchedule: "Schedule", scheduleStartMonth: "Starting month", scheduleHelp: "Choose weekdays and a separate time for each. Events cover the 1st through the end of each month and renew automatically.", scheduleReminder: "Remind me before each task", remindAtStart: "At the start", remind15: "15 minutes before", remind30: "30 minutes before", remind60: "1 hour before", remindDay: "1 day before", permanentTasks: "Recurring tasks", stopSchedule: "Stop repeating", stopScheduleConfirm: "Stop this schedule? Future unfinished events will be removed. Past and completed events will be kept.", scheduleChooseDay: "Choose at least one weekday and a time for every selected day.", scheduleFrom: "From {month} · renews monthly", scheduleOccurrence: "Recurring schedule" },
+    zh: { makePermanent: "设为重复任务", permanentSchedule: "时间安排", scheduleStartMonth: "开始月份", scheduleHelp: "选择星期和各自的时间。每月从1日安排到月底，并自动续排。", scheduleReminder: "每次任务前提醒", remindAtStart: "开始时", remind15: "提前15分钟", remind30: "提前30分钟", remind60: "提前1小时", remindDay: "提前1天", permanentTasks: "重复任务", stopSchedule: "停止重复", stopScheduleConfirm: "停止此安排？将删除未来未完成的事件，保留过去和已完成的事件。", scheduleChooseDay: "请至少选择一天，并为每个选定的星期设置时间。", scheduleFrom: "从{month}开始 · 每月自动续排", scheduleOccurrence: "重复安排" },
+    es: { makePermanent: "Hacer recurrente", permanentSchedule: "Horario", scheduleStartMonth: "Mes de inicio", scheduleHelp: "Elige los días y una hora para cada uno. Se crean eventos del día 1 al final del mes y se renuevan automáticamente.", scheduleReminder: "Recordar antes de cada tarea", remindAtStart: "Al comenzar", remind15: "15 minutos antes", remind30: "30 minutos antes", remind60: "1 hora antes", remindDay: "1 día antes", permanentTasks: "Tareas recurrentes", stopSchedule: "Detener repetición", stopScheduleConfirm: "¿Detener este horario? Se eliminarán los eventos futuros sin completar. Se conservarán los pasados y completados.", scheduleChooseDay: "Elige al menos un día y una hora para cada día seleccionado.", scheduleFrom: "Desde {month} · renovación mensual", scheduleOccurrence: "Horario recurrente" },
+    ar: { makePermanent: "جعل المهمة متكررة", permanentSchedule: "الجدول", scheduleStartMonth: "شهر البداية", scheduleHelp: "اختر الأيام ووقتاً لكل يوم. تُنشأ الأحداث من أول الشهر حتى نهايته وتتجدد تلقائياً كل شهر.", scheduleReminder: "التذكير قبل كل مهمة", remindAtStart: "عند البدء", remind15: "قبل 15 دقيقة", remind30: "قبل 30 دقيقة", remind60: "قبل ساعة", remindDay: "قبل يوم", permanentTasks: "المهام المتكررة", stopSchedule: "إيقاف التكرار", stopScheduleConfirm: "إيقاف هذا الجدول؟ ستُحذف الأحداث المستقبلية غير المكتملة وتُحفظ الأحداث السابقة والمكتملة.", scheduleChooseDay: "اختر يوماً واحداً على الأقل وحدد وقتاً لكل يوم مختار.", scheduleFrom: "من {month} · يتجدد شهرياً", scheduleOccurrence: "جدول متكرر" },
+    hy: { makePermanent: "Դարձնել մշտական", permanentSchedule: "Ժամանակացույց", scheduleStartMonth: "Սկսած ամսից", scheduleHelp: "Ընտրեք շաբաթվա օրերը և յուրաքանչյուրի ժամը։ Առաջադրանքները ստեղծվում են ամսվա 1-ից մինչև վերջ և ինքնաբերաբար շարունակվում։", scheduleReminder: "Հիշեցնել յուրաքանչյուր առաջադրանքից առաջ", remindAtStart: "Սկզբում", remind15: "15 րոպե առաջ", remind30: "30 րոպե առաջ", remind60: "Մեկ ժամ առաջ", remindDay: "Մեկ օր առաջ", permanentTasks: "Մշտական առաջադրանքներ", stopSchedule: "Դադարեցնել կրկնությունը", stopScheduleConfirm: "Դադարեցնե՞լ ժամանակացույցը։ Ապագա չկատարված իրադարձությունները կջնջվեն, անցածներն ու կատարվածները կպահպանվեն։", scheduleChooseDay: "Ընտրեք առնվազն մեկ օր և յուրաքանչյուր ընտրված օրվա ժամը։", scheduleFrom: "Սկսած {month} · շարունակվում է ամեն ամիս", scheduleOccurrence: "Մշտական ժամանակացույցով" }
+  };
+  Object.keys(scheduleTranslations).forEach(function (locale) { Object.assign(translations[locale], scheduleTranslations[locale]); });
   const extraTaskTranslations = {
     ru: { subject: "Предмет (необязательно)", noFilteredTasks: "По выбранным фильтрам заданий нет." },
     en: { subject: "Subject (optional)", noFilteredTasks: "No tasks match these filters." },
@@ -221,6 +230,15 @@
   const eventDateInput = document.getElementById("event-date-time");
   const eventReminderInput = document.getElementById("event-reminder-at");
   const eventErrorEl = document.getElementById("event-error");
+  const eventPermanentInput = document.getElementById("event-permanent");
+  const eventPermanentToggle = document.getElementById("event-permanent-toggle");
+  const eventOnceFields = document.getElementById("event-once-fields");
+  const eventScheduleFields = document.getElementById("event-schedule-fields");
+  const eventScheduleMonth = document.getElementById("event-schedule-month");
+  const eventScheduleDays = document.getElementById("event-schedule-days");
+  const eventScheduleReminder = document.getElementById("event-schedule-reminder");
+  const permanentSchedulesEl = document.getElementById("permanent-schedules");
+  const permanentScheduleList = document.getElementById("permanent-schedule-list");
   const weekRangeEl = document.getElementById("week-range");
   const statCompletedEl = document.getElementById("stat-completed");
   const statMonthCompletedEl = document.getElementById("stat-month-completed");
@@ -283,6 +301,7 @@
   let calendarMonth = new Date().getFullYear() + "-" + String(new Date().getMonth() + 1).padStart(2, "0");
   let selectedCalendarDate = new Date().getFullYear() + "-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-" + String(new Date().getDate()).padStart(2, "0");
   let calendarEvents = [];
+  let eventSchedules = [];
   let editingEventId = null;
 
   if (tg) {
@@ -333,6 +352,7 @@
   document.getElementById("calendar-add-event").addEventListener("click", openEventForm);
   document.getElementById("cancel-event").addEventListener("click", function () { eventFormEl.classList.add("hidden"); });
   eventFormEl.addEventListener("submit", submitEvent);
+  eventPermanentInput.addEventListener("change", updateEventScheduleMode);
   languageSelectEl.addEventListener("change", function () {
     languageTouched = true;
     language = languageSelectEl.value;
@@ -598,7 +618,7 @@
 
   function loadHomework() {
     setStatus(t("loading"));
-    Promise.all([apiFetch("/api/homework"), fetchAnalytics(), apiFetch("/api/settings"), fetchCalendarEvents()])
+    return Promise.all([apiFetch("/api/homework"), fetchAnalytics(), apiFetch("/api/settings"), fetchCalendarEvents(), apiFetch("/api/event-schedules")])
       .then(function (results) {
         homeworkItems = results[0] || [];
         language = results[2].language || telegramLanguage();
@@ -611,6 +631,7 @@
         renderCurrentSection();
         renderAnalytics(results[1] || {});
         calendarEvents = results[3] || [];
+        eventSchedules = results[4] || [];
         renderCalendar();
         setStatus("");
       })
@@ -775,6 +796,7 @@
   function fetchCalendarEvents() { return apiFetch("/api/events?month=" + encodeURIComponent(calendarMonth)); }
 
   function renderCalendar() {
+    renderPermanentSchedules();
     const p = calendarMonth.split("-");
     const year = Number(p[0]), month = Number(p[1]) - 1;
     calendarMonthEl.textContent = new Date(year, month, 1).toLocaleDateString(languageLocale(), { month: "long", year: "numeric" });
@@ -815,6 +837,7 @@
     const details = document.createElement("p"); details.className = "item-deadline later";
     details.textContent = item.event_at.slice(11, 16) + " · " + (item.reminder_at ? t("reminderAtDisplay", { date: formatDate(item.reminder_at.slice(0, 10)), time: item.reminder_at.slice(11, 16) }) : t("noReminder"));
     body.append(title, details);
+    if (item.schedule_id) { const badge = document.createElement("p"); badge.className = "item-recurrence"; badge.textContent = "↻ " + t("scheduleOccurrence"); body.appendChild(badge); }
     if (item.completed && item.completed_at) { const done = document.createElement("p"); done.className = "item-completed"; done.textContent = t("doneDate", { date: formatDate(item.completed_at.slice(0, 10)) }); body.appendChild(done); }
     const actions = document.createElement("div"); actions.className = "item-actions";
     const complete = document.createElement("button"); complete.type = "button"; complete.className = "icon-action complete-button" + (item.completed ? " is-completed" : ""); complete.textContent = item.completed ? "↶" : "✓"; complete.setAttribute("aria-label", item.completed ? t("eventUndo") : t("eventDone"));
@@ -862,10 +885,70 @@
     dialog.showModal(); input.focus();
   }
 
+  function weekdayName(day, short) {
+    return new Date(2024, 0, day).toLocaleDateString(languageLocale(), { weekday: short ? "short" : "long" });
+  }
+
+  function renderScheduleDays(reset) {
+    const saved = new Map(Array.from(eventScheduleDays.children).map(function (row) {
+      return [Number(row.dataset.weekday), { checked: row.querySelector('input[type="checkbox"]').checked, time: row.querySelector('input[type="time"]').value }];
+    }));
+    const selectedDay = (new Date(selectedCalendarDate + "T12:00:00").getDay() + 6) % 7 + 1;
+    eventScheduleDays.replaceChildren();
+    for (let day = 1; day <= 7; day++) {
+      const state = !reset && saved.get(day);
+      const row = document.createElement("div"); row.className = "schedule-day"; row.dataset.weekday = String(day);
+      const label = document.createElement("label");
+      const check = document.createElement("input"); check.type = "checkbox"; check.checked = state ? state.checked : day === selectedDay;
+      const name = document.createElement("span"); name.textContent = weekdayName(day, false);
+      const clock = document.createElement("input"); clock.type = "time"; clock.value = state ? state.time : "09:00"; clock.required = check.checked; clock.disabled = !check.checked;
+      clock.setAttribute("aria-label", weekdayName(day, false) + " · " + t("eventDateTime"));
+      check.addEventListener("change", function () { clock.required = check.checked; clock.disabled = !check.checked; });
+      label.append(check, name); row.append(label, clock); eventScheduleDays.appendChild(row);
+    }
+  }
+
+  function updateEventScheduleMode() {
+    const recurring = !editingEventId && eventPermanentInput.checked;
+    eventOnceFields.classList.toggle("hidden", recurring); eventOnceFields.disabled = recurring;
+    eventScheduleFields.classList.toggle("hidden", !recurring); eventScheduleFields.disabled = !recurring;
+    eventPermanentInput.setAttribute("aria-expanded", String(recurring));
+  }
+
+  function renderPermanentSchedules() {
+    permanentSchedulesEl.classList.toggle("hidden", eventSchedules.length === 0);
+    permanentScheduleList.replaceChildren();
+    eventSchedules.forEach(function (item) {
+      const li = document.createElement("li"); li.className = "item schedule-card";
+      const body = document.createElement("div"); body.className = "item-body";
+      const title = document.createElement("p"); title.className = "item-title"; title.textContent = item.title;
+      const times = document.createElement("p"); times.className = "schedule-summary";
+      times.textContent = item.schedule.slice().sort(function (a,b) { return a.weekday-b.weekday; }).map(function (slot) { return weekdayName(slot.weekday, true) + " " + slot.time; }).join(" · ");
+      const from = document.createElement("p"); from.className = "schedule-summary"; from.textContent = t("scheduleFrom", {month: formatMonth(item.month)});
+      body.append(title, times, from);
+      const stop = document.createElement("button"); stop.type = "button"; stop.className = "button secondary"; stop.textContent = t("stopSchedule");
+      stop.addEventListener("click", function () {
+        askForConfirmation(t("stopScheduleConfirm")).then(function (yes) {
+          if (!yes) return;
+          stop.disabled = true;
+          return apiFetch("/api/event-schedules/" + item.id, {method: "DELETE"}).then(loadHomework).catch(function (err) { stop.disabled = false; setStatus(t("eventError") + err.message); });
+        });
+      });
+      li.append(body, stop); permanentScheduleList.appendChild(li);
+    });
+  }
+
   function openEventForm() {
     editingEventId = null;
     formEl.classList.add("hidden"); settingsFormEl.classList.add("hidden");
     eventFormEl.reset();
+    eventPermanentToggle.classList.remove("hidden");
+    const now = new Date();
+    const currentMonth = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0");
+    eventScheduleMonth.min = currentMonth;
+    eventScheduleMonth.max = (now.getFullYear()+1) + "-" + String(now.getMonth()+1).padStart(2,"0");
+    eventScheduleMonth.value = calendarMonth < currentMonth ? currentMonth : calendarMonth;
+    renderScheduleDays(true); updateEventScheduleMode();
     eventDateInput.value = selectedCalendarDate + "T09:00";
     eventReminderInput.value = defaultEventReminder(eventDateInput.value);
     eventErrorEl.classList.add("hidden"); eventErrorEl.textContent = "";
@@ -876,6 +959,7 @@
   function openEventEditForm(item) {
     formEl.classList.add("hidden"); settingsFormEl.classList.add("hidden");
     editingEventId = item.id;
+    eventPermanentInput.checked = false; eventPermanentToggle.classList.add("hidden"); updateEventScheduleMode();
     eventTitleInput.value = item.title;
     eventDateInput.value = item.event_at.slice(0, 16);
     eventReminderInput.value = item.reminder_at ? item.reminder_at.slice(0, 16) : "";
@@ -886,13 +970,32 @@
 
   function submitEvent(event) {
     event.preventDefault();
-    const payload = { title: eventTitleInput.value.trim(), event_at: eventDateInput.value, reminder_at: eventReminderInput.value };
-    if (!payload.title || !payload.event_at) { eventErrorEl.textContent = t("fillAll"); eventErrorEl.classList.remove("hidden"); return; }
-    const url = editingEventId ? "/api/events/" + editingEventId : "/api/events";
+    const recurring = !editingEventId && eventPermanentInput.checked;
+    let payload = { title: eventTitleInput.value.trim(), event_at: eventDateInput.value, reminder_at: eventReminderInput.value };
+    let destinationDate = payload.event_at.slice(0,10);
+    if (recurring) {
+      const slots = Array.from(eventScheduleDays.children).filter(function (row) { return row.querySelector('input[type="checkbox"]').checked; }).map(function (row) {
+        return { weekday: Number(row.dataset.weekday), time: row.querySelector('input[type="time"]').value };
+      });
+      if (!slots.length || slots.some(function (slot) { return !slot.time; })) {
+        eventErrorEl.textContent = t("scheduleChooseDay"); eventErrorEl.classList.remove("hidden"); return;
+      }
+      payload = { title: payload.title, month: eventScheduleMonth.value, schedule: slots, reminder_minutes: eventScheduleReminder.value === "" ? null : Number(eventScheduleReminder.value) };
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(payload.month)) { eventErrorEl.textContent = t("fillAll"); eventErrorEl.classList.remove("hidden"); return; }
+      const parts = payload.month.split("-").map(Number);
+      const first = new Date(parts[0],parts[1]-1,1);
+      while (!slots.some(function (slot) { return slot.weekday === (first.getDay()+6)%7+1; })) first.setDate(first.getDate()+1);
+      destinationDate = payload.month + "-" + String(first.getDate()).padStart(2,"0");
+    }
+    if (!payload.title || (recurring ? !payload.month : !payload.event_at)) { eventErrorEl.textContent = t("fillAll"); eventErrorEl.classList.remove("hidden"); return; }
+    const url = recurring ? "/api/event-schedules" : editingEventId ? "/api/events/" + editingEventId : "/api/events";
+    const submit = eventFormEl.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true; eventErrorEl.classList.add("hidden");
     apiFetch(url, { method: editingEventId ? "PUT" : "POST", body: JSON.stringify(payload) }).then(function () {
       editingEventId = null;
-      eventFormEl.classList.add("hidden"); calendarMonth = payload.event_at.slice(0, 7); selectedCalendarDate = payload.event_at.slice(0, 10); return refreshEvents().then(loadAnalytics);
-    }).catch(function (err) { eventErrorEl.textContent = t("eventError") + err.message; eventErrorEl.classList.remove("hidden"); });
+      eventFormEl.classList.add("hidden"); calendarMonth = destinationDate.slice(0,7); selectedCalendarDate = destinationDate; return loadHomework();
+    }).catch(function (err) { eventErrorEl.textContent = t("eventError") + err.message; eventErrorEl.classList.remove("hidden"); }).finally(function () { submit.disabled = false; });
   }
 
   function defaultEventReminder(eventDateTime) {
@@ -1318,6 +1421,7 @@
       element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
     });
     languageSelectEl.value = language;
+    renderScheduleDays(false);
     addToggleEl.setAttribute("aria-label", t("addEvent"));
     updateMonthPickerLabel();
     document.querySelectorAll(".remove-reminder-time").forEach(function (button) {

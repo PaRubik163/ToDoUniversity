@@ -414,6 +414,7 @@ func (b *Bot) sendHomeworkList(ctx context.Context, chatID int64) error {
 func (b *Bot) reminderLoop(ctx context.Context) {
 	// Tick once per minute, aligned to the start of the minute, and check which
 	// chats have their configured reminder time (default 09:00) right now.
+	b.generateDueScheduleEvents(ctx, time.Now().In(b.config.Timezone))
 	b.sendDueReports(ctx, time.Now().In(b.config.Timezone))
 	now := time.Now()
 	timer := time.NewTimer(time.Until(now.Truncate(time.Minute).Add(time.Minute)))
@@ -424,6 +425,7 @@ func (b *Bot) reminderLoop(ctx context.Context) {
 			return
 		case <-timer.C:
 			local := time.Now().In(b.config.Timezone)
+			b.generateDueScheduleEvents(ctx, local)
 			b.sendDueReminders(ctx, local.Hour(), local.Minute())
 			b.sendDueEventReminders(ctx, local)
 			b.sendDueReports(ctx, local)

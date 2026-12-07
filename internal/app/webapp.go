@@ -70,6 +70,8 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/homework/", b.withAuth(homeworkHandler.Item, userService, authService))
 	mux.HandleFunc("/api/events", b.withAuth(b.handleEvents, userService, authService))
 	mux.HandleFunc("/api/events/", b.withAuth(b.handleEventItem, userService, authService))
+	mux.HandleFunc("/api/event-schedules", b.withAuth(b.handleEventSchedules, userService, authService))
+	mux.HandleFunc("/api/event-schedules/", b.withAuth(b.handleStopEventSchedule, userService, authService))
 	mux.HandleFunc("/api/settings", b.withAuth(b.handleSettings, userService, authService))
 	mux.HandleFunc("/api/analytics", b.withAuth(b.handleAnalytics, userService, authService))
 	mux.HandleFunc("/api/analytics/day", b.withAuth(b.handleAnalyticsDay, userService, authService))
