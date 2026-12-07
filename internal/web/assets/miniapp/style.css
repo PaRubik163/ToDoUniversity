@@ -509,7 +509,6 @@ body {
 .calendar-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .calendar-controls label { color: var(--muted); font-size: 12px; font-weight: 600; }
 .calendar-controls select { min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); color: var(--ink); font: inherit; font-size: 13px; }
-.calendar-priority-help { margin: 0 0 16px; color: var(--red); font-size: 11px; line-height: 1.5; }
 .calendar-date.has-important { border-color: var(--red); background: var(--red-soft); color: var(--red); }
 .calendar-date.has-important.selected { background: var(--olive); color: #fff; box-shadow: 0 0 0 2px var(--red); }
 .calendar-date.has-important .calendar-dot { background: var(--red); }

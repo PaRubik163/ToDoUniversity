@@ -148,12 +148,12 @@
   };
   Object.keys(scheduleTranslations).forEach(function (locale) { Object.assign(translations[locale], scheduleTranslations[locale]); });
   const priorityCalendarTranslations = {
-    ru: { urgentDaysHelp: "! — есть невыполненные срочные задачи", calendarDayTasks: "{date}: задач — {count}", urgentDay: "Есть невыполненные срочные задачи" },
-    en: { urgentDaysHelp: "! — unfinished urgent tasks", calendarDayTasks: "{date}: {count} tasks", urgentDay: "Has unfinished urgent tasks" },
-    zh: { urgentDaysHelp: "! — 有未完成的紧急任务", calendarDayTasks: "{date}：{count}个任务", urgentDay: "有未完成的紧急任务" },
-    es: { urgentDaysHelp: "! — hay tareas urgentes pendientes", calendarDayTasks: "{date}: {count} tareas", urgentDay: "Hay tareas urgentes pendientes" },
-    ar: { urgentDaysHelp: "! — مهام عاجلة غير مكتملة", calendarDayTasks: "{date}: {count} مهام", urgentDay: "توجد مهام عاجلة غير مكتملة" },
-    hy: { urgentDaysHelp: "! — կան չկատարված շտապ առաջադրանքներ", calendarDayTasks: "{date}՝ {count} առաջադրանք", urgentDay: "Կան չկատարված շտապ առաջադրանքներ" }
+    ru: { calendarDayTasks: "{date}: задач — {count}", urgentDay: "Есть невыполненные срочные задачи" },
+    en: { calendarDayTasks: "{date}: {count} tasks", urgentDay: "Has unfinished urgent tasks" },
+    zh: { calendarDayTasks: "{date}：{count}个任务", urgentDay: "有未完成的紧急任务" },
+    es: { calendarDayTasks: "{date}: {count} tareas", urgentDay: "Hay tareas urgentes pendientes" },
+    ar: { calendarDayTasks: "{date}: {count} مهام", urgentDay: "توجد مهام عاجلة غير مكتملة" },
+    hy: { calendarDayTasks: "{date}՝ {count} առաջադրանք", urgentDay: "Կան չկատարված շտապ առաջադրանքներ" }
   };
   Object.keys(priorityCalendarTranslations).forEach(function (locale) { Object.assign(translations[locale], priorityCalendarTranslations[locale]); });
   const extraTaskTranslations = {
