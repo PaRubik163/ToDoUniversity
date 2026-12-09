@@ -155,7 +155,7 @@ func (b *Bot) poll(ctx context.Context) error {
 
 func (b *Bot) getUpdates(ctx context.Context, offset int64) ([]Update, error) {
 	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/getUpdates", b.config.TelegramBotToken)
-	form := url.Values{"timeout": {"25"}, "offset": {fmt.Sprint(offset)}}
+	form := url.Values{"timeout": {"25"}, "offset": {fmt.Sprint(offset)}, "allowed_updates": {`["message","callback_query"]`}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err
