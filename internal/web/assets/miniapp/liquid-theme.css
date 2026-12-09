@@ -280,8 +280,7 @@ body[data-theme="liquid"] .link-code-value { border-radius: 14px; }
   body[data-theme="liquid"] :is(.header, .sections) { -webkit-backdrop-filter: blur(16px) saturate(190%); backdrop-filter: blur(16px) saturate(190%); }
 }
 
-@media (prefers-color-scheme: dark) {
-  body[data-theme="liquid"] {
+  body[data-theme="liquid"][data-color-scheme="dark"] {
     color-scheme: dark;
     --paper: #101724; --paper-deep: #182237;
     --surface: #202b40; --surface-raised: #28354c;
@@ -303,9 +302,8 @@ body[data-theme="liquid"] .link-code-value { border-radius: 14px; }
     background-attachment: fixed;
   }
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    body[data-theme="liquid"] { --glass: rgba(22,31,49,.46); --glass-nav: rgba(19,28,45,.28); --glass-control: rgba(66,84,115,.28); --glass-input: rgba(24,35,55,.78); }
+    body[data-theme="liquid"][data-color-scheme="dark"] { --glass: rgba(22,31,49,.46); --glass-nav: rgba(19,28,45,.28); --glass-control: rgba(66,84,115,.28); --glass-input: rgba(24,35,55,.78); }
   }
-}
 
 @media (max-width: 440px) {
   body[data-theme="liquid"] .app { padding: 18px 12px 36px; }
@@ -327,7 +325,7 @@ body[data-theme="liquid"] .link-code-value { border-radius: 14px; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  body[data-theme="liquid"] { --glass: var(--surface); --glass-nav: var(--surface); --glass-control: var(--surface-raised); --glass-input: var(--surface-raised); --glass-shine: transparent; --glass-gleam: linear-gradient(transparent, transparent); }
+  body[data-theme="liquid"], body[data-theme="liquid"][data-color-scheme="dark"] { --glass: var(--surface); --glass-nav: var(--surface); --glass-control: var(--surface-raised); --glass-input: var(--surface-raised); --glass-shine: transparent; --glass-gleam: linear-gradient(transparent, transparent); }
   body[data-theme="liquid"] :is(.header, .sections, .calendar-panel, .add-form, .stat-card, .chart-panel, .analytics-day-dialog),
   body[data-theme="liquid"] dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

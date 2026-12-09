@@ -340,6 +340,32 @@ body {
 .theme-setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .theme-picker { flex-wrap: wrap; }
 
+.color-scheme-setting { min-width: 0; margin: 0; padding: 0; border: 0; }
+.color-scheme-setting legend { margin-bottom: 10px; padding: 0; }
+.color-scheme-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: var(--olive-soft); }
+.add-form .color-scheme-picker label { position: relative; display: flex; padding: 0; min-width: 0; cursor: pointer; }
+.add-form .color-scheme-picker input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.color-scheme-picker span { display: grid; place-items: center; width: 100%; min-height: 44px; padding: 8px 4px; border: 1px solid transparent; border-radius: 14px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; transition: background .18s ease, color .18s ease; }
+.color-scheme-picker input:checked + span { background: var(--surface-raised); border-color: var(--line); color: var(--olive); box-shadow: var(--shadow); }
+.color-scheme-picker input:focus-visible + span { outline: 3px solid var(--olive); outline-offset: 2px; }
+.color-scheme-picker label:hover span { color: var(--olive); }
+
+body[data-theme="classic"][data-color-scheme="dark"] {
+  color-scheme: dark;
+  --paper: #191c19; --paper-deep: #232821;
+  --surface: #252a24; --surface-raised: #2e342c;
+  --ink: #edf0e8; --muted: #b1b8a9; --line: #444c3f;
+  --olive: #b5cda6; --olive-soft: #354330;
+  --brass: #dbc093; --brass-soft: #443b2d; --wine: #d3a9ba;
+  --red: #efa99d; --red-soft: #49312d;
+  --green: #b3cfa3; --green-soft: #34432e;
+  --shadow: 0 12px 32px rgba(0,0,0,.2);
+  background: var(--paper);
+}
+body[data-theme="classic"][data-color-scheme="dark"] .section-button { background: var(--surface); }
+body[data-theme="classic"][data-color-scheme="dark"] .section-button.active,
+body[data-theme="classic"][data-color-scheme="dark"] .calendar-date.selected { background: var(--olive); color: var(--paper); }
+
 .add-form .permanent-toggle { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--olive-soft); color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 13px; }
 .add-form .permanent-toggle.hidden { display: none; }
 .add-form .permanent-toggle input { width: 22px; min-height: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--olive); cursor: pointer; }

@@ -124,6 +124,19 @@
       weekChartAria: "Այս շաբաթ կատարված առաջադրանքները", monthChartAria: "Ընտրված ամսում կատարված առաջադրանքները", chartCount: "{date}՝ {count}"
     }
   };
+  const colorSchemeTranslations = {
+    ru: ["Тема", "Системная", "Светлая", "Тёмная"],
+    en: ["Theme", "System", "Light", "Dark"],
+    zh: ["主题", "跟随系统", "浅色", "深色"],
+    es: ["Tema", "Sistema", "Claro", "Oscuro"],
+    ar: ["السمة", "النظام", "فاتحة", "داكنة"],
+    hy: ["Թեմա", "Համակարգային", "Բաց", "Մուգ"]
+  };
+  Object.keys(colorSchemeTranslations).forEach(function (locale) {
+    ["colorSchemeLabel", "colorSchemeSystem", "colorSchemeLight", "colorSchemeDark"].forEach(function (key, index) {
+      translations[locale][key] = colorSchemeTranslations[locale][index];
+    });
+  });
   const extraCalendarTranslations = {
     ru: { eventReminderAt: "Когда напомнить (необязательно)", reminderAtDisplay: "напоминание {date} в {time}" },
     en: { eventReminderAt: "Reminder date and time (optional)", reminderAtDisplay: "reminder {date} at {time}" },
@@ -307,6 +320,8 @@
   const reminderTimesEl = document.getElementById("reminder-times");
   const addReminderTimeEl = document.getElementById("add-reminder-time");
   const themeButtons = Array.from(document.querySelectorAll(".theme-option"));
+  const colorSchemeInputs = Array.from(document.querySelectorAll('input[name="color-scheme"]'));
+  const systemColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
   const liquidThemeStylesheet = document.getElementById("liquid-theme-stylesheet");
   const liquidAccentSetting = document.getElementById("liquid-accent-setting");
   const liquidAccentInputs = Array.from(document.querySelectorAll('.accent-option input[type="radio"]'));
@@ -322,6 +337,8 @@
   let settingsOriginalTheme = "liquid";
   let liquidAccent = "blue";
   let settingsOriginalAccent = "blue";
+  let colorScheme = "system";
+  let settingsOriginalColorScheme = "system";
   let appearanceTouched = false;
   let languageTouched = false;
   let analyticsData = null;
@@ -330,6 +347,19 @@
   let calendarEvents = [];
   let eventSchedules = [];
   let editingEventId = null;
+
+  applyDesignTheme();
+  systemColorScheme.addEventListener("change", function () {
+    if (colorScheme === "system") applyColorScheme();
+  });
+  colorSchemeInputs.forEach(function (input) {
+    input.addEventListener("change", function () {
+      if (!input.checked) return;
+      colorScheme = input.value;
+      appearanceTouched = true;
+      applyColorScheme();
+    });
+  });
 
   if (tg) {
     tg.ready();
@@ -475,6 +505,7 @@
     language = settingsOriginalLanguage;
     designTheme = settingsOriginalTheme;
     liquidAccent = settingsOriginalAccent;
+    colorScheme = settingsOriginalColorScheme;
     applyDesignTheme();
     languageTouched = false;
     applyLanguage();
@@ -489,7 +520,7 @@
       showSettingsError(t("timeRequired"));
       return;
     }
-    saveSettings(reminderTimes, language, designTheme, liquidAccent);
+    saveSettings(reminderTimes, language, designTheme, liquidAccent, colorScheme);
   });
 
   function openAddForm() {
@@ -567,6 +598,7 @@
     settingsOriginalLanguage = language;
     settingsOriginalTheme = designTheme;
     settingsOriginalAccent = liquidAccent;
+    settingsOriginalColorScheme = colorScheme;
     appearanceTouched = false;
     settingsFormEl.classList.remove("hidden");
     reminderTimesEl.replaceChildren();
@@ -575,9 +607,11 @@
         renderReminderTimes((settings && settings.reminder_times) || ["09:00"]);
         settingsOriginalTheme = (settings && settings.design_theme) || "liquid";
         settingsOriginalAccent = (settings && settings.liquid_accent) || "blue";
+        settingsOriginalColorScheme = (settings && settings.color_scheme) || "system";
         if (!appearanceTouched) {
           designTheme = settingsOriginalTheme;
           liquidAccent = settingsOriginalAccent;
+          colorScheme = settingsOriginalColorScheme;
         }
         applyDesignTheme();
         if (!languageTouched) {
@@ -593,15 +627,16 @@
       });
   }
 
-  function saveSettings(reminderTimes, selectedLanguage, selectedTheme, selectedAccent) {
+  function saveSettings(reminderTimes, selectedLanguage, selectedTheme, selectedAccent, selectedColorScheme) {
     const submitButton = settingsFormEl.querySelector('button[type="submit"]');
     submitButton.disabled = true;
-    apiFetch("/api/settings", { method: "PUT", body: JSON.stringify({ reminder_times: reminderTimes, language: selectedLanguage, design_theme: selectedTheme, liquid_accent: selectedAccent }) })
+    apiFetch("/api/settings", { method: "PUT", body: JSON.stringify({ reminder_times: reminderTimes, language: selectedLanguage, design_theme: selectedTheme, liquid_accent: selectedAccent, color_scheme: selectedColorScheme }) })
       .then(function () {
         haptic("notificationSuccess");
         settingsOriginalLanguage = selectedLanguage;
         settingsOriginalTheme = selectedTheme;
         settingsOriginalAccent = selectedAccent;
+        settingsOriginalColorScheme = selectedColorScheme;
         languageTouched = false;
         settingsFormEl.classList.add("hidden");
       })
@@ -619,6 +654,7 @@
     liquidThemeStylesheet.disabled = designTheme !== "liquid";
     document.body.dataset.theme = designTheme;
     document.body.dataset.accent = liquidAccent;
+    applyColorScheme();
     liquidAccentSetting.classList.toggle("hidden", designTheme !== "liquid");
     liquidAccentSetting.disabled = designTheme !== "liquid";
     liquidAccentInputs.forEach(function (input) { input.checked = input.value === liquidAccent; });
@@ -627,6 +663,14 @@
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", selected ? "true" : "false");
     });
+  }
+
+  function applyColorScheme() {
+    if (!["system", "light", "dark"].includes(colorScheme)) colorScheme = "system";
+    const resolved = colorScheme === "system" ? (systemColorScheme.matches ? "dark" : "light") : colorScheme;
+    document.body.dataset.colorScheme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    colorSchemeInputs.forEach(function (input) { input.checked = input.value === colorScheme; });
   }
 
   function renderReminderTimes(times) {
@@ -671,6 +715,8 @@
         designTheme = results[2].design_theme || "liquid";
         settingsOriginalTheme = designTheme;
         liquidAccent = results[2].liquid_accent || "blue";
+        colorScheme = results[2].color_scheme || "system";
+        settingsOriginalColorScheme = colorScheme;
         settingsOriginalAccent = liquidAccent;
         applyDesignTheme();
         settingsOriginalLanguage = language;
