@@ -512,7 +512,8 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if len(req.ReminderTimes) == 0 || len(req.ReminderTimes) > 8 {
+	updateReminderTimes := req.ReminderTimes != nil
+	if updateReminderTimes && (len(req.ReminderTimes) == 0 || len(req.ReminderTimes) > 8) {
 		http.Error(w, "choose between 1 and 8 reminder times", http.StatusBadRequest)
 		return
 	}
@@ -531,6 +532,10 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		}
 		seenTimes[value] = true
 		times = append(times, value)
+	}
+	if !updateReminderTimes {
+		// Defaults apply only to new users; appearance updates preserve existing reminders.
+		times = []string{"09:00"}
 	}
 	req.Language = strings.TrimSpace(req.Language)
 	if req.Language != "" && !validLanguage(req.Language) {
@@ -586,16 +591,17 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		INSERT INTO user_settings (chat_id, reminder_hour, reminder_minute, reminder_times, language, design_theme, liquid_accent, color_scheme, updated_at)
 		VALUES ($1, $2, $3, string_to_array($4, ',')::time[], $5, $6, $7, $8, now())
 		ON CONFLICT (chat_id) DO UPDATE SET
-			reminder_hour = $2, reminder_minute = $3,
-			reminder_times = string_to_array($4, ',')::time[],
+			reminder_hour = CASE WHEN $9 THEN $2 ELSE user_settings.reminder_hour END,
+			reminder_minute = CASE WHEN $9 THEN $3 ELSE user_settings.reminder_minute END,
+			reminder_times = CASE WHEN $9 THEN string_to_array($4, ',')::time[] ELSE user_settings.reminder_times END,
 			language = $5, design_theme = $6, liquid_accent = $7, color_scheme = $8, updated_at = now()`,
-		userID, mustParseClock(times[0]), mustParseClockMinute(times[0]), strings.Join(times, ","), language, theme, accent, colorScheme)
+		userID, mustParseClock(times[0]), mustParseClockMinute(times[0]), strings.Join(times, ","), language, theme, accent, colorScheme, updateReminderTimes)
 	if err != nil {
 		log.Printf("put settings: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, apiSettings{ReminderTimes: times, Language: language, DesignTheme: theme, LiquidAccent: accent, ColorScheme: colorScheme})
+	b.apiGetSettings(w, r, userID)
 }
 
 // telegramLanguageFromInitData reads the locale from Telegram's authenticated

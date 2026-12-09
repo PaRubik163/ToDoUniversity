@@ -317,8 +317,6 @@
   const settingsFormEl = document.getElementById("settings-form");
   const settingsErrorEl = document.getElementById("settings-error");
   const cancelSettingsEl = document.getElementById("cancel-settings");
-  const reminderTimesEl = document.getElementById("reminder-times");
-  const addReminderTimeEl = document.getElementById("add-reminder-time");
   const themeButtons = Array.from(document.querySelectorAll(".theme-option"));
   const colorSchemeInputs = Array.from(document.querySelectorAll('input[name="color-scheme"]'));
   const systemColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -347,6 +345,7 @@
   let calendarEvents = [];
   let eventSchedules = [];
   let editingEventId = null;
+  let eventReminderCustomized = false;
 
   applyDesignTheme();
   systemColorScheme.addEventListener("change", function () {
@@ -410,6 +409,10 @@
   document.getElementById("cancel-event").addEventListener("click", function () { eventFormEl.classList.add("hidden"); });
   eventFormEl.addEventListener("submit", submitEvent);
   eventPermanentInput.addEventListener("change", updateEventScheduleMode);
+  eventDateInput.addEventListener("input", updateDefaultEventReminder);
+  eventDateInput.addEventListener("change", updateDefaultEventReminder);
+  eventReminderInput.addEventListener("input", function () { eventReminderCustomized = true; });
+  eventReminderInput.addEventListener("change", function () { eventReminderCustomized = true; });
   languageSelectEl.addEventListener("change", function () {
     languageTouched = true;
     language = languageSelectEl.value;
@@ -429,14 +432,6 @@
       appearanceTouched = true;
       applyDesignTheme();
     });
-  });
-  addReminderTimeEl.addEventListener("click", function () {
-    const existing = Array.from(reminderTimesEl.querySelectorAll('input[type="time"]'));
-    if (existing.length >= 8) return;
-    const last = existing.length ? existing[existing.length - 1].value : "09:00";
-    const parsed = last ? last.split(":").map(Number) : [9, 0];
-    const nextHour = (parsed[0] + 1) % 24;
-    addReminderTimeRow(String(nextHour).padStart(2, "0") + ":" + String(parsed[1]).padStart(2, "0"));
   });
   taskReminderDaysInput.addEventListener("input", updateTaskReminderDisplay);
   deadlineInput.addEventListener("change", updateDeadlineDisplay);
@@ -515,12 +510,7 @@
   settingsFormEl.addEventListener("submit", function (event) {
     event.preventDefault();
     hideSettingsError();
-    const reminderTimes = Array.from(reminderTimesEl.querySelectorAll('input[type="time"]')).map(function (input) { return input.value; }).filter(Boolean);
-    if (!reminderTimes.length || new Set(reminderTimes).size !== reminderTimes.length) {
-      showSettingsError(t("timeRequired"));
-      return;
-    }
-    saveSettings(reminderTimes, language, designTheme, liquidAccent, colorScheme);
+    saveSettings(language, designTheme, liquidAccent, colorScheme);
   });
 
   function openAddForm() {
@@ -601,10 +591,8 @@
     settingsOriginalColorScheme = colorScheme;
     appearanceTouched = false;
     settingsFormEl.classList.remove("hidden");
-    reminderTimesEl.replaceChildren();
     apiFetch("/api/settings")
       .then(function (settings) {
-        renderReminderTimes((settings && settings.reminder_times) || ["09:00"]);
         settingsOriginalTheme = (settings && settings.design_theme) || "liquid";
         settingsOriginalAccent = (settings && settings.liquid_accent) || "blue";
         settingsOriginalColorScheme = (settings && settings.color_scheme) || "system";
@@ -621,16 +609,15 @@
         }
       })
       .catch(function () {
-        renderReminderTimes(["09:00"]);
         applyDesignTheme();
         settingsOriginalLanguage = language;
       });
   }
 
-  function saveSettings(reminderTimes, selectedLanguage, selectedTheme, selectedAccent, selectedColorScheme) {
+  function saveSettings(selectedLanguage, selectedTheme, selectedAccent, selectedColorScheme) {
     const submitButton = settingsFormEl.querySelector('button[type="submit"]');
     submitButton.disabled = true;
-    apiFetch("/api/settings", { method: "PUT", body: JSON.stringify({ reminder_times: reminderTimes, language: selectedLanguage, design_theme: selectedTheme, liquid_accent: selectedAccent, color_scheme: selectedColorScheme }) })
+    apiFetch("/api/settings", { method: "PUT", body: JSON.stringify({ language: selectedLanguage, design_theme: selectedTheme, liquid_accent: selectedAccent, color_scheme: selectedColorScheme }) })
       .then(function () {
         haptic("notificationSuccess");
         settingsOriginalLanguage = selectedLanguage;
@@ -671,39 +658,6 @@
     document.body.dataset.colorScheme = resolved;
     document.documentElement.style.colorScheme = resolved;
     colorSchemeInputs.forEach(function (input) { input.checked = input.value === colorScheme; });
-  }
-
-  function renderReminderTimes(times) {
-    reminderTimesEl.replaceChildren();
-    (times.length ? times : ["09:00"]).forEach(addReminderTimeRow);
-  }
-
-  function addReminderTimeRow(value) {
-    const row = document.createElement("div");
-    row.className = "reminder-time-row";
-    const input = document.createElement("input");
-    input.type = "time";
-    input.required = true;
-    input.value = value;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "language-option remove-reminder-time";
-    remove.textContent = t("removeReminderTime");
-    remove.setAttribute("aria-label", t("removeReminderTime"));
-    remove.addEventListener("click", function () {
-      if (reminderTimesEl.children.length > 1) {
-        row.remove();
-        updateReminderTimeRemoveButtons();
-      }
-    });
-    row.append(input, remove);
-    reminderTimesEl.append(row);
-    updateReminderTimeRemoveButtons();
-  }
-
-  function updateReminderTimeRemoveButtons() {
-    const canRemove = reminderTimesEl.children.length > 1;
-    reminderTimesEl.querySelectorAll(".remove-reminder-time").forEach(function (button) { button.disabled = !canRemove; });
   }
 
   function loadHomework() {
@@ -1060,7 +1014,8 @@
     eventScheduleMonth.value = calendarMonth < currentMonth ? currentMonth : calendarMonth;
     renderScheduleDays(true); updateEventScheduleMode();
     eventDateInput.value = selectedCalendarDate + "T09:00";
-    eventReminderInput.value = defaultEventReminder(eventDateInput.value);
+    eventReminderCustomized = false;
+    updateDefaultEventReminder();
     eventErrorEl.classList.add("hidden"); eventErrorEl.textContent = "";
     eventFormEl.querySelector(".form-title").textContent = t("newEvent");
     eventFormEl.classList.remove("hidden"); eventTitleInput.focus();
@@ -1074,6 +1029,7 @@
     eventPriorityInput.value = taskPriority(item);
     eventDateInput.value = item.event_at.slice(0, 16);
     eventReminderInput.value = item.reminder_at ? item.reminder_at.slice(0, 16) : "";
+    eventReminderCustomized = eventReminderInput.value !== defaultEventReminder(eventDateInput.value);
     eventErrorEl.classList.add("hidden"); eventErrorEl.textContent = "";
     eventFormEl.querySelector(".form-title").textContent = t("editEvent");
     eventFormEl.classList.remove("hidden"); eventTitleInput.focus();
@@ -1108,6 +1064,10 @@
       priorityFilter.value = "all";
       eventFormEl.classList.add("hidden"); calendarMonth = destinationDate.slice(0,7); selectedCalendarDate = destinationDate; return loadHomework();
     }).catch(function (err) { eventErrorEl.textContent = t("eventError") + err.message; eventErrorEl.classList.remove("hidden"); }).finally(function () { submit.disabled = false; });
+  }
+
+  function updateDefaultEventReminder() {
+    if (!eventReminderCustomized) eventReminderInput.value = defaultEventReminder(eventDateInput.value);
   }
 
   function defaultEventReminder(eventDateTime) {
@@ -1537,10 +1497,6 @@
     renderScheduleDays(false);
     addToggleEl.setAttribute("aria-label", t("addEvent"));
     updateMonthPickerLabel();
-    document.querySelectorAll(".remove-reminder-time").forEach(function (button) {
-      button.textContent = t("removeReminderTime");
-      button.setAttribute("aria-label", t("removeReminderTime"));
-    });
     if (editingId) {
       formTitleEl.textContent = t("editTask", { id: editingId });
       formEl.querySelector('button[type="submit"]').textContent = t("saveChanges");
