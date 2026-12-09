@@ -35,8 +35,9 @@ type updateResponse struct {
 }
 
 type Update struct {
-	UpdateID int64    `json:"update_id"`
-	Message  *Message `json:"message"`
+	Callback *draftCallback `json:"callback_query"`
+	UpdateID int64          `json:"update_id"`
+	Message  *Message       `json:"message"`
 }
 
 type Message struct {
@@ -135,6 +136,12 @@ func (b *Bot) poll(ctx context.Context) error {
 		}
 		for _, update := range updates {
 			offset = update.UpdateID + 1
+			if update.Callback != nil {
+				if err := b.handleDraftButton(ctx, update.Callback); err != nil {
+					log.Printf("draft button: %v", err)
+				}
+				continue
+			}
 			if update.Message == nil || strings.TrimSpace(update.Message.Text) == "" {
 				continue
 			}
@@ -242,6 +249,9 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 		}
 		return b.sendMessage(ctx, msg.Chat.ID, fmt.Sprintf("Записала задание №%d. Напомню за 7 дней до дедлайна и далее каждый день.", id))
 	default:
+		if msg.Chat.Type == "private" && !strings.HasPrefix(text, "/") {
+			return b.previewTask(ctx, msg)
+		}
 		return b.sendMessage(ctx, msg.Chat.ID, "Я понимаю добавление задания, /list, /edit, /delete и /remindtime.\n\n"+formatExample)
 	}
 }
@@ -436,7 +446,7 @@ func (b *Bot) reminderLoop(ctx context.Context) {
 
 func (b *Bot) sendDueEventReminders(ctx context.Context, now time.Time) {
 	rows, err := b.db.QueryContext(ctx, `
-		SELECT id, chat_id, title, event_at
+		SELECT e.id, e.chat_id, e.title, e.event_at, e.all_day
 		FROM calendar_events e
 		LEFT JOIN calendar_event_reminder_log l ON l.event_id = e.id
 		WHERE e.is_completed = FALSE AND e.reminder_at IS NOT NULL
@@ -452,7 +462,8 @@ func (b *Bot) sendDueEventReminders(ctx context.Context, now time.Time) {
 		var id, chatID int64
 		var title string
 		var eventAt time.Time
-		if err := rows.Scan(&id, &chatID, &title, &eventAt); err != nil {
+		var allDay bool
+		if err := rows.Scan(&id, &chatID, &title, &eventAt, &allDay); err != nil {
 			log.Printf("scan event reminder: %v", err)
 			continue
 		}
@@ -464,7 +475,11 @@ func (b *Bot) sendDueEventReminders(ctx context.Context, now time.Time) {
 		if !claimed {
 			continue
 		}
-		message := fmt.Sprintf("📅 Напоминание о событии\n%s\n%s", title, eventAt.In(b.config.Timezone).Format("02.01.2006 в 15:04"))
+		layout := "02.01.2006 в 15:04"
+		if allDay {
+			layout = "02.01.2006 · весь день"
+		}
+		message := fmt.Sprintf("📅 Напоминание о событии\n%s\n%s", title, eventAt.In(b.config.Timezone).Format(layout))
 		if err := b.sendMessage(ctx, chatID, message); err != nil {
 			log.Printf("send event reminder: %v", err)
 			b.retryEventReminder(ctx, id, err)

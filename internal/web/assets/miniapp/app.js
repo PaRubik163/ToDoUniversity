@@ -898,7 +898,7 @@
     const body = document.createElement("div"); body.className = "item-body";
     const title = document.createElement("p"); title.className = "item-title"; title.textContent = item.title;
     const details = document.createElement("p"); details.className = "item-deadline later";
-    details.textContent = item.event_at.slice(11, 16) + " · " + (item.reminder_at ? t("reminderAtDisplay", { date: formatDate(item.reminder_at.slice(0, 10)), time: item.reminder_at.slice(11, 16) }) : t("noReminder"));
+    details.textContent = (item.all_day ? "" : item.event_at.slice(11, 16) + " · ") + (item.reminder_at ? t("reminderAtDisplay", { date: formatDate(item.reminder_at.slice(0, 10)), time: item.reminder_at.slice(11, 16) }) : t("noReminder"));
     body.append(title, details);
     body.appendChild(priorityBadge(item));
     if (item.schedule_id) { const badge = document.createElement("p"); badge.className = "item-recurrence"; badge.textContent = "↻ " + t("scheduleOccurrence"); body.appendChild(badge); }

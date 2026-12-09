@@ -11,6 +11,7 @@ import (
 )
 
 type calendarEvent struct {
+	AllDay        bool   `json:"all_day,omitempty"`
 	Priority      string `json:"priority"`
 	ScheduleID    *int64 `json:"schedule_id,omitempty"`
 	ID            int64  `json:"id"`
@@ -49,7 +50,7 @@ func (b *Bot) handleEvents(w http.ResponseWriter, r *http.Request, userID int64)
 			http.Error(w, "month must be in YYYY-MM format", http.StatusBadRequest)
 			return
 		}
-		rows, err := b.db.QueryContext(r.Context(), `SELECT id, title, event_at, reminder_at, is_completed, completed_at, schedule_id, priority FROM calendar_events WHERE chat_id = $1 AND event_at >= $2 AND event_at < $3 ORDER BY event_at, id`, userID, start, start.AddDate(0, 1, 0))
+		rows, err := b.db.QueryContext(r.Context(), `SELECT id, title, event_at, reminder_at, is_completed, completed_at, schedule_id, priority, all_day FROM calendar_events WHERE chat_id = $1 AND event_at >= $2 AND event_at < $3 ORDER BY event_at, id`, userID, start, start.AddDate(0, 1, 0))
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
@@ -61,7 +62,7 @@ func (b *Bot) handleEvents(w http.ResponseWriter, r *http.Request, userID int64)
 			var at time.Time
 			var reminderAt *time.Time
 			var completedAt *time.Time
-			if err := rows.Scan(&item.ID, &item.Title, &at, &reminderAt, &item.Completed, &completedAt, &item.ScheduleID, &item.Priority); err != nil {
+			if err := rows.Scan(&item.ID, &item.Title, &at, &reminderAt, &item.Completed, &completedAt, &item.ScheduleID, &item.Priority, &item.AllDay); err != nil {
 				http.Error(w, "database error", http.StatusInternalServerError)
 				return
 			}
@@ -139,7 +140,7 @@ func (b *Bot) saveEventChanges(w http.ResponseWriter, r *http.Request, userID, i
 	if req.Priority == nil {
 		priority = oldPriority
 	}
-	if _, err := tx.ExecContext(r.Context(), `UPDATE calendar_events SET title=$3,event_at=$4,reminder_at=$5,priority=$6 WHERE id=$1 AND chat_id=$2`, id, userID, req.Title, at, reminderAt, priority); err != nil {
+	if _, err := tx.ExecContext(r.Context(), `UPDATE calendar_events SET all_day=all_day AND (event_at AT TIME ZONE $7)::time=($4::timestamptz AT TIME ZONE $7)::time,title=$3,event_at=$4,reminder_at=$5,priority=$6 WHERE id=$1 AND chat_id=$2`, id, userID, req.Title, at, reminderAt, priority, b.config.Timezone.String()); err != nil {
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return err
 	}
@@ -205,8 +206,8 @@ func (b *Bot) handleEventItem(w http.ResponseWriter, r *http.Request, userID int
 		}
 		defer tx.Rollback()
 		result, err := tx.ExecContext(r.Context(), `UPDATE calendar_events
-			SET reminder_at=reminder_at+($3::timestamptz-event_at), event_at=$3
-			WHERE id=$1 AND chat_id=$2 AND NOT is_completed`, id, userID, at)
+			SET all_day=all_day AND (event_at AT TIME ZONE $4)::time=($3::timestamptz AT TIME ZONE $4)::time, reminder_at=reminder_at+($3::timestamptz-event_at), event_at=$3
+			WHERE id=$1 AND chat_id=$2 AND NOT is_completed`, id, userID, at, b.config.Timezone.String())
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return

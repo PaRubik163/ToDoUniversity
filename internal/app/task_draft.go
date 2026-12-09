@@ -1,0 +1,142 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type draftCallback struct {
+	ID      string
+	Data    string
+	Message *Message
+	From    struct{ ID int64 }
+}
+
+type taskFields struct{ Title, Date, Time, Reminder string }
+
+func (b *Bot) previewTask(ctx context.Context, msg *Message) error {
+	chat := msg.Chat.ID
+	key := os.Getenv("GROQ_API_KEY")
+	if key == "" {
+		return b.sendMessage(ctx, chat, "Разбор свободного текста пока не настроен. Можно добавить задачу через календарь или по образцу:\n"+formatExample)
+	}
+	allowed, _, err := b.limiter.Allow(ctx, fmt.Sprintf("telegram:task:%d", chat), 10, 10*time.Minute)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return b.sendMessage(ctx, chat, "Слишком много запросов. Попробуйте позже.")
+	}
+	now := time.Now().In(b.config.Timezone)
+	model := os.Getenv("GROQ_MODEL")
+	if model == "" {
+		model = "openai/gpt-oss-20b"
+	}
+	prompt := "Extract one calendar task. Current local time: " + now.Format("Monday 2006-01-02 15:04 MST") + ". Return JSON string fields title (original language), date (YYYY-MM-DD), time (HH:MM or empty if absent), reminder (YYYY-MM-DDTHH:MM or empty). Resolve weekdays to nearest upcoming occurrence. Distinguish event time from reminder time. Do not invent dates, times or reminders. For ambiguous, unrelated or multiple tasks return {}."
+	body, err := json.Marshal(map[string]any{"model": model, "response_format": map[string]string{"type": "json_object"}, "messages": []map[string]string{{"role": "system", "content": prompt}, {"role": "user", "content": msg.Text}}})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://api.groq.com/openai/v1/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := b.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("task parser HTTP %d", resp.StatusCode)
+	}
+	var answer struct {
+		Choices []struct{ Message struct{ Content string } }
+	}
+	if err = json.NewDecoder(resp.Body).Decode(&answer); err != nil {
+		return err
+	}
+	var fields taskFields
+	if len(answer.Choices) == 0 || json.Unmarshal([]byte(answer.Choices[0].Message.Content), &fields) != nil {
+		return fmt.Errorf("invalid task parser response")
+	}
+	at, reminder, allDay, ok := fields.resolve(now)
+	if !ok {
+		return b.sendMessage(ctx, chat, "Уточните задачу и дату одним сообщением. Если нужно напоминание, укажите, когда его прислать.")
+	}
+	_, err = b.db.ExecContext(ctx, `INSERT INTO telegram_task_drafts(chat_id,message_id,title,event_at,reminder_at,all_day) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT(chat_id) DO UPDATE SET message_id=excluded.message_id,title=excluded.title,event_at=excluded.event_at,reminder_at=excluded.reminder_at,all_day=excluded.all_day`, chat, msg.MessageID, fields.Title, at, reminder, allDay)
+	if err != nil {
+		return err
+	}
+	date := at.Format("02.01.2006 15:04")
+	if allDay {
+		date = at.Format("02.01.2006") + " · весь день"
+	}
+	remind := "Без напоминания"
+	if reminder != nil {
+		remind = "Напомнить " + reminder.Format("02.01.2006 в 15:04")
+	}
+	markup := fmt.Sprintf(`{"inline_keyboard":[[{"text":"Создать","callback_data":"create:%d"},{"text":"Изменить","callback_data":"edit:%d"}]]}`, msg.MessageID, msg.MessageID)
+	return b.sendKeyboard(ctx, chat, fields.Title+"\n"+date+"\n"+remind+"\n"+now.Location().String(), markup)
+}
+
+func (f taskFields) resolve(now time.Time) (time.Time, *time.Time, bool, bool) {
+	allDay := f.Time == ""
+	if allDay {
+		f.Time = "23:59"
+	}
+	at, e := parseEventReminder(f.Date+"T"+f.Time, now.Location())
+	r, re := parseEventReminder(f.Reminder, now.Location())
+	if e != nil || re != nil || strings.TrimSpace(f.Title) == "" || len(f.Title) > 300 || at.Before(now) || (r != nil && (r.Before(now) || r.After(*at))) {
+		return time.Time{}, nil, false, false
+	}
+	return *at, r, allDay, true
+}
+
+func (b *Bot) handleDraftButton(ctx context.Context, q *draftCallback) error {
+	if q.Message == nil || q.Message.Chat.Type != "private" || q.Message.Chat.ID != q.From.ID {
+		return nil
+	}
+	action, raw, ok := strings.Cut(q.Data, ":")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if !ok || err != nil || (action != "create" && action != "edit") {
+		return nil
+	}
+	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/answerCallbackQuery", b.config.TelegramBotToken)
+	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, strings.NewReader(url.Values{"callback_query_id": {q.ID}}.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if resp, e := b.client.Do(req); e == nil {
+		resp.Body.Close()
+	}
+	chat := q.From.ID
+	query := `DELETE FROM telegram_task_drafts WHERE chat_id=$1 AND message_id=$2`
+	reply := "Пришлите задачу ещё раз с исправлениями."
+	if action == "create" {
+		query = `WITH draft AS (DELETE FROM telegram_task_drafts WHERE chat_id=$1 AND message_id=$2 AND event_at>=now() AND (reminder_at IS NULL OR reminder_at>=now()) RETURNING *) INSERT INTO calendar_events(chat_id,title,event_at,reminder_at,all_day) SELECT chat_id,title,event_at,reminder_at,all_day FROM draft`
+		reply = "Задача добавлена в календарь."
+	}
+	result, err := b.db.ExecContext(ctx, query, chat, id)
+	if err != nil {
+		return b.sendMessage(ctx, chat, "Не удалось обработать черновик. Попробуйте ещё раз.")
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		reply = "Карточка уже обработана или устарела. Чтобы создать новую, пришлите задачу ещё раз."
+	}
+	return b.sendMessage(ctx, chat, reply)
+}

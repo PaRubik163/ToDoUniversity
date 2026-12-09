@@ -710,6 +710,9 @@ func (b *Bot) sendWebAppButton(ctx context.Context, chatID int64, text, buttonTe
 	if err != nil {
 		return err
 	}
+	return b.sendKeyboard(ctx, chatID, text, string(markup))
+}
+func (b *Bot) sendKeyboard(ctx context.Context, chatID int64, text, markup string) error {
 	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", b.config.TelegramBotToken)
 	form := url.Values{"chat_id": {fmt.Sprint(chatID)}, "text": {text}, "reply_markup": {string(markup)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
