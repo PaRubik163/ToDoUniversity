@@ -1062,7 +1062,7 @@
     return badge;
   }
 
-  function renderCalendar() {
+  function renderCalendar(dragSource) {
     renderPermanentSchedules();
     const visibleEvents = calendarEvents.filter(matchesCalendarPriority);
     const visibleTasks = homeworkItems.filter(matchesCalendarPriority);
@@ -1093,7 +1093,9 @@
     calendarDayTitleEl.textContent = formatDate(selectedCalendarDate);
     const dayItems = visibleEvents.filter(function (item) { return eventDateKey(item) === selectedCalendarDate; });
     const dayTasks = visibleTasks.filter(function (item) { return item.deadline === selectedCalendarDate; });
-    eventListEl.replaceChildren();
+    for (const child of Array.from(eventListEl.children)) {
+      if (child !== dragSource) child.remove();
+    }
     eventEmptyEl.textContent = t(priorityFilter.value === "all" ? "noEvents" : "noFilteredTasks");
     eventEmptyEl.classList.toggle("hidden", dayItems.length + dayTasks.length > 0);
     const orderKey = focusKey + ":calendar-order:" + selectedCalendarDate;
@@ -1103,54 +1105,94 @@
     for (const row of rows) row.key = (row.legacy ? "homework-" : "event-") + row.item.id;
     rows.sort((a, b) => (ranks.get(a.key) ?? rows.length + ranks.size) - (ranks.get(b.key) ?? rows.length + ranks.size));
     for (const { item, legacy, key } of rows) {
+      if (key === dragSource?.dataset?.calendarTask) continue;
       const li = legacy ? renderItem(item) : renderCalendarEvent(item);
       li.dataset.calendarTask = key;
-      if (!item.completed) enableCalendarDrag(li, item, legacy, orderKey);
+      if (!item.completed) enableCalendarDrag(li, item, legacy);
       eventListEl.appendChild(li);
     }
   }
 
   let calendarPress = false;
-  function enableCalendarDrag(li, item, legacy, orderKey) {
+  function enableCalendarDrag(li, item, legacy) {
     li.addEventListener("pointerdown", down => {
       if (calendarPress || !down.isPrimary || down.button !== 0 || down.target.closest("button,input,label,select,a")) return;
       calendarPress = true;
-      const original = Array.from(eventListEl.children);
+      const sourceDate = selectedCalendarDate;
+      const slot = document.createElement("li");
+      slot.className = "calendar-drag-slot";
+      slot.dataset.calendarTask = li.dataset.calendarTask;
+      slot.setAttribute("aria-hidden", "true");
       const listeners = new AbortController();
       const options = { signal: listeners.signal };
-      let ghost, targetDay, frame, x = down.clientX, y = down.clientY;
+      let ghost, targetDay, hoverSince, frame, lastFrame, offsetX, offsetY;
+      let x = down.clientX, y = down.clientY;
       const hold = setTimeout(() => {
-        ghost = document.createElement("div");
-        ghost.className = "calendar-drag-preview";
-        ghost.textContent = item.title;
+        const rect = li.getBoundingClientRect();
+        offsetX = x - rect.left;
+        offsetY = y - rect.top;
+        ghost = li.cloneNode(true);
+        ghost.inert = true;
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.classList.add("calendar-drag-preview");
+        ghost.style.width = rect.width + "px";
+        ghost.style.transform = "translate3d(" + rect.left + "px," + rect.top + "px,0)";
         document.body.appendChild(ghost);
+        slot.style.height = rect.height + "px";
+        li.before(slot);
         li.classList.add("calendar-drag-source");
         window.getSelection()?.removeAllRanges();
         haptic("selection");
         frame = requestAnimationFrame(track);
       }, 400);
-      function locate() {
+      function openDay(day) {
+        selectedCalendarDate = day;
+        renderCalendar(li);
+        eventEmptyEl.classList.add("hidden");
+        eventListEl.appendChild(slot);
+      }
+      function locate(time) {
         const hit = document.elementFromPoint(x, y);
         const day = hit?.closest("[data-drop-date]");
-        if (targetDay !== day) targetDay?.classList.remove("calendar-drop-target");
+        if (targetDay !== day) {
+          targetDay?.classList.remove("calendar-drop-target");
+          hoverSince = time;
+        }
         targetDay = day;
         targetDay?.classList.add("calendar-drop-target");
+        if (day && day.dataset.dropDate !== selectedCalendarDate && time - hoverSince >= 350) {
+          openDay(day.dataset.dropDate);
+          return hit;
+        }
         const row = hit?.closest("[data-calendar-task]");
-        if (row && row !== li && row.parentNode === eventListEl) {
+        if (row && row !== slot && row !== li && row.parentNode === eventListEl) {
           const rect = row.getBoundingClientRect();
           const before = y < rect.top + rect.height / 2 ? row : row.nextSibling;
-          if (before !== li && before !== li.nextSibling) eventListEl.insertBefore(li, before);
+          if (before !== slot && before !== slot.nextSibling) {
+            const siblings = Array.from(eventListEl.children).filter(el => el !== slot && el !== li);
+            const tops = siblings.map(el => el.getBoundingClientRect().top);
+            for (const el of siblings) el.getAnimations().filter(a => a.id === "calendar-shift").forEach(a => a.cancel());
+            eventListEl.insertBefore(slot, before);
+            if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              siblings.forEach((el, i) => {
+                const shift = tops[i] - el.getBoundingClientRect().top;
+                if (shift) el.animate([{ transform: "translateY(" + shift + "px)" }, { transform: "translateY(0)" }],
+                  { id: "calendar-shift", duration: 230, easing: "cubic-bezier(.2,.8,.2,1)" });
+              });
+            }
+          }
         }
         return hit;
       }
-      function track() {
+      function track(time) {
         if (!li.isConnected) { clean(); return; }
-        const edge = 56;
-        if (y < edge) window.scrollBy(0, -10);
-        else if (y > window.innerHeight - edge) window.scrollBy(0, 10);
-        ghost.style.left = x + "px";
-        ghost.style.top = y + "px";
-        locate();
+        const edge = Math.min(140, window.innerHeight * .22);
+        const depth = y < edge ? (y - edge) / edge : Math.max(0, (y - window.innerHeight + edge) / edge);
+        const dt = Math.min(32, time - (lastFrame ?? time));
+        lastFrame = time;
+        if (depth) window.scrollBy(0, Math.sign(depth) * Math.ceil(Math.min(1, depth * depth) * dt * .9));
+        ghost.style.transform = "translate3d(" + (x - offsetX) + "px," + (y - offsetY) + "px,0)";
+        locate(time);
         frame = requestAnimationFrame(track);
       }
       function clean() {
@@ -1159,12 +1201,13 @@
         cancelAnimationFrame(frame);
         listeners.abort();
         ghost?.remove();
+        slot.remove();
         targetDay?.classList.remove("calendar-drop-target");
         li.classList.remove("calendar-drag-source");
       }
       function cancel() {
         clean();
-        if (ghost && li.isConnected) eventListEl.replaceChildren(...original);
+        if (ghost && li.isConnected) { selectedCalendarDate = sourceDate; renderCalendar(); }
       }
       window.addEventListener("blur", cancel, options);
       li.addEventListener("contextmenu", e => e.preventDefault(), options);
@@ -1179,27 +1222,34 @@
         if (e.pointerId !== down.pointerId) return;
         if (!ghost || !li.isConnected) { clean(); return; }
         x = e.clientX; y = e.clientY;
-        const hit = locate();
-        const date = targetDay?.dataset.dropDate;
+        const hit = locate(performance.now());
+        const date = targetDay?.dataset.dropDate || selectedCalendarDate;
+        if (!targetDay && !eventListEl.contains(hit)) { cancel(); return; }
+        if (date !== selectedCalendarDate) openDay(date);
+        const keys = Array.from(eventListEl.children).filter(row => row !== li).map(row => row.dataset.calendarTask);
+        slot.before(li);
         clean();
-        if (date && date !== selectedCalendarDate) {
-          eventListEl.replaceChildren(...original);
-          try {
+        try {
+          if (date !== sourceDate) {
             await rescheduleTask(item, legacy, legacy ? date : date + item.event_at.slice(10, 16));
-            selectedCalendarDate = date;
-            await loadHomework();
-          } catch (err) { setStatus(t("eventError") + err.message); }
-        } else if (hit && eventListEl.contains(hit)) {
-          const keys = Array.from(eventListEl.children, row => row.dataset.calendarTask);
+          }
+          const orderKey = focusKey + ":calendar-order:" + date;
           const visible = new Set(keys);
-          const all = calendarEvents.filter(task => eventDateKey(task) === selectedCalendarDate).map(task => "event-" + task.id)
-            .concat(homeworkItems.filter(task => task.deadline === selectedCalendarDate).map(task => "homework-" + task.id));
+          const all = calendarEvents.filter(task => eventDateKey(task) === date).map(task => "event-" + task.id)
+            .concat(homeworkItems.filter(task => task.deadline === date).map(task => "homework-" + task.id));
+          if (!all.includes(li.dataset.calendarTask)) all.push(li.dataset.calendarTask);
           const merged = JSON.parse(localStorage.getItem(orderKey) || "[]").filter(key => all.includes(key));
           // Keep hidden rows in their slots when a priority filter is active.
           for (const key of all) if (!merged.includes(key)) merged.push(key);
           let index = 0;
           localStorage.setItem(orderKey, JSON.stringify(merged.map(key => visible.has(key) ? keys[index++] : key)));
-        } else eventListEl.replaceChildren(...original);
+          if (date !== sourceDate) await loadHomework();
+          else renderCalendar();
+        } catch (err) {
+          selectedCalendarDate = sourceDate;
+          renderCalendar();
+          setStatus(t("eventError") + err.message);
+        }
       }, options);
     });
   }
