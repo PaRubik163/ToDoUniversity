@@ -1116,7 +1116,13 @@
   let calendarPress = false;
   function enableCalendarDrag(li, item, legacy) {
     li.addEventListener("pointerdown", down => {
-      if (calendarPress || !down.isPrimary || down.button !== 0 || down.target.closest("button,input,label,select,a")) return;
+      if (down.pointerType !== "touch" && down.isPrimary && down.button === 0) begin(down, down, false);
+    });
+    li.addEventListener("touchstart", down => {
+      if (down.touches.length === 1) begin(down, down.changedTouches[0], true);
+    }, { passive: true });
+    function begin(down, point, touch) {
+      if (calendarPress || down.target.closest("button,input,label,select,a")) return;
       calendarPress = true;
       const sourceDate = selectedCalendarDate;
       const slot = document.createElement("li");
@@ -1126,7 +1132,7 @@
       const listeners = new AbortController();
       const options = { signal: listeners.signal };
       let ghost, targetDay, hoverSince, frame, lastFrame, offsetX, offsetY;
-      let x = down.clientX, y = down.clientY;
+      let x = point.clientX, y = point.clientY;
       const hold = setTimeout(() => {
         const rect = li.getBoundingClientRect();
         offsetX = x - rect.left;
@@ -1142,7 +1148,6 @@
         li.before(slot);
         li.classList.add("calendar-drag-source");
         window.getSelection()?.removeAllRanges();
-        haptic("selection");
         frame = requestAnimationFrame(track);
       }, 400);
       function openDay(day) {
@@ -1211,17 +1216,24 @@
       }
       window.addEventListener("blur", cancel, options);
       li.addEventListener("contextmenu", e => e.preventDefault(), options);
-      li.addEventListener("touchmove", e => { if (ghost && e.cancelable) e.preventDefault(); }, { ...options, passive: false });
-      document.addEventListener("pointermove", e => {
-        if (e.pointerId !== down.pointerId) return;
-        x = e.clientX; y = e.clientY;
-        if (!ghost && Math.hypot(x - down.clientX, y - down.clientY) > 8) cancel();
-      }, options);
-      document.addEventListener("pointercancel", e => { if (e.pointerId === down.pointerId) cancel(); }, options);
-      document.addEventListener("pointerup", async e => {
-        if (e.pointerId !== down.pointerId) return;
+      function contact(e) {
+        if (touch) return Array.from(e.changedTouches).find(t => t.identifier === point.identifier);
+        return e.pointerId === point.pointerId ? e : null;
+      }
+      document.addEventListener(touch ? "touchmove" : "pointermove", e => {
+        const current = contact(e);
+        if (!current) return;
+        if (ghost && e.cancelable) e.preventDefault();
+        x = current.clientX; y = current.clientY;
+        if (!ghost && Math.hypot(x - point.clientX, y - point.clientY) > 8) cancel();
+      }, { ...options, capture: true, passive: false });
+      document.addEventListener(touch ? "touchcancel" : "pointercancel", e => { if (contact(e)) cancel(); }, options);
+      document.addEventListener(touch ? "touchend" : "pointerup", async e => {
+        const current = contact(e);
+        if (!current) return;
         if (!ghost || !li.isConnected) { clean(); return; }
-        x = e.clientX; y = e.clientY;
+        if (touch && e.cancelable) e.preventDefault();
+        x = current.clientX; y = current.clientY;
         const hit = locate(performance.now());
         const date = targetDay?.dataset.dropDate || selectedCalendarDate;
         if (!targetDay && !eventListEl.contains(hit)) { cancel(); return; }
@@ -1250,8 +1262,8 @@
           renderCalendar();
           setStatus(t("eventError") + err.message);
         }
-      }, options);
-    });
+      }, { ...options, passive: false });
+    }
   }
 
   function rescheduleTask(item, legacy, value) {
