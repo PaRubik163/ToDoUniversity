@@ -439,6 +439,7 @@ func (b *Bot) handleAnalyticsDay(w http.ResponseWriter, r *http.Request, userID 
 
 // apiSettings is the JSON shape for the mini app's reminder-time setting.
 type apiSettings struct {
+	AccountID     string   `json:"account_id,omitempty"`
 	ReminderTimes []string `json:"reminder_times"` // HH:MM, 24h
 	Language      string   `json:"language"`
 	DesignTheme   string   `json:"design_theme"`
@@ -503,7 +504,7 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 		}
 		dbTimes[i] = parsed.Format("15:04")
 	}
-	writeJSON(w, apiSettings{ReminderTimes: dbTimes, Language: language, DesignTheme: theme, LiquidAccent: accent, ColorScheme: colorScheme})
+	writeJSON(w, apiSettings{AccountID: strconv.FormatInt(userID, 10), ReminderTimes: dbTimes, Language: language, DesignTheme: theme, LiquidAccent: accent, ColorScheme: colorScheme})
 }
 
 func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int64) {

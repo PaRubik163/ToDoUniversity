@@ -203,6 +203,20 @@ body {
 
 
 .button:active { transform: translateY(1px); }
+#focus-panel:not(.hidden) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#focus-title { flex: 1; overflow-wrap: anywhere; }
+#focus-clock { font-variant-numeric: tabular-nums; font-size: 1.4rem; }
+[data-focus-total]:not(:empty) { display: block; margin-block: .4rem; }
+[data-focus-start]:disabled { opacity: .5; }
 .button.primary { border-color: #263a2d; background: #263a2d; color: #fffdf8; }
 .button.primary:hover { border-color: #1d3024; background: #1d3024; }
 .link-code-dialog { width: min(420px, calc(100vw - 32px)); padding: 0; border: 0; background: transparent; color: var(--ink); }
