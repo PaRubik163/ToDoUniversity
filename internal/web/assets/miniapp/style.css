@@ -220,6 +220,9 @@ body {
 .focus-duration { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: .5em; }
 .focus-duration input { width: 4.5em; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: .3em; }
 [data-focus-keys]:empty { display: none; }
+.focus-duration input[readonly] { width: 6.5em; font-variant-numeric: tabular-nums; }
+.focus-duration input[readonly] + span { display: none; }
+.focus-duration input.focus-overtime { color: #fff; background: #a42535; border-color: #a42535; }
 [data-focus-keys]:not(:empty) { display: block; font-variant-numeric: tabular-nums; font-weight: 700; }
 .calendar-date [data-focus-keys] { font-size: clamp(9px, 2.4vw, 12px); line-height: 1; }
 .button.primary { border-color: #263a2d; background: #263a2d; color: #fffdf8; }

@@ -333,8 +333,38 @@
   let focusKey = "";
   let focusState = { active: null, totals: {} };
   let focusInterval;
+  let focusAudio;
+  function enableFocusSound() {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      if (!focusAudio) focusAudio = new Audio();
+      if (focusAudio.state !== "running") focusAudio.resume().catch(() => {});
+    } catch { /* Audio may be unavailable in the webview. */ }
+  }
+  function playFocusSound() {
+    if (!focusAudio || focusAudio.state !== "running") return;
+    const now = focusAudio.currentTime;
+    [660, 880].forEach((frequency, index) => {
+      const start = now + index * 0.24;
+      const tone = focusAudio.createOscillator();
+      const gain = focusAudio.createGain();
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.23);
+      tone.connect(gain);
+      gain.connect(focusAudio.destination);
+      tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+      tone.start(start);
+      tone.stop(start + 0.24);
+    });
+  }
+  document.addEventListener("click", () => {
+    if (focusState.active && focusAudio?.state !== "running") enableFocusSound();
+  }, true);
   const focusLabels = {
-    ru: ["Фокус", "Завершить", "Время фокуса", "мин"],
+    ru: ["Фокус", "Финиш", "Время фокуса", "мин"],
     en: ["Focus", "Finish", "Focus time", "min"],
     es: ["Enfoque", "Finalizar", "Tiempo de enfoque", "min"],
     zh: ["专注", "结束", "专注时间", "分钟"],
@@ -343,7 +373,26 @@
   };
   const minute = 60000;
   function durationOf(active) { return active.duration || 25 * minute; }
+  function focusClock(remaining) {
+    return remaining <= 0 ? "−" + focusTime(-remaining) : focusTime(remaining + 999);
+  }
+  function showFocusInput(input, running, clock) {
+    if (running) {
+      if (!input.readOnly) input.dataset.minutes = input.value;
+      input.type = "text";
+      input.readOnly = true;
+      input.value = clock;
+    } else if (input.readOnly) {
+      input.type = "number";
+      input.readOnly = false;
+      input.value = input.dataset.minutes;
+    }
+    input.classList.toggle("focus-overtime", !!running && clock.startsWith("−"));
+  }
   function updateFocusBadges(active, clock) {
+    document.querySelectorAll("[data-focus-input]").forEach(input => {
+      showFocusInput(input, active && active.key === input.dataset.focusInput, clock);
+    });
     document.querySelectorAll("[data-focus-keys]").forEach(badge => {
       const visible = active && badge.dataset.focusKeys.split(" ").includes(active.key);
       badge.textContent = visible ? clock : "";
@@ -368,19 +417,20 @@
       document.getElementById("focus-more").textContent = "+1 " + labels[3];
       function tick() {
         const remaining = Math.min(durationOf(active), active.start + durationOf(active) - Date.now());
-        const clock = focusTime(Math.max(0, remaining) + 999);
+        const clock = focusClock(remaining);
         document.getElementById("focus-clock").textContent = clock;
         document.getElementById("focus-less").disabled = remaining <= minute;
-        document.getElementById("focus-more").disabled = durationOf(active) >= 180 * minute;
+        document.getElementById("focus-more").disabled = remaining <= 0 || durationOf(active) >= 180 * minute;
         updateFocusBadges(active, clock);
-        if (remaining <= 0) changeFocus(null, active.start, 0, true);
+        if (remaining <= 0 && !active.expired) changeFocus(null, active.start, 0, true);
       }
       focusInterval = setInterval(tick, 1000);
       tick();
     } else updateFocusBadges(null, "");
     document.querySelectorAll("[data-focus-start]").forEach(button => {
-      button.disabled = !!active;
-      button.textContent = labels[0];
+      const running = active && active.key === button.dataset.focusStart;
+      button.disabled = !!active && !running;
+      button.textContent = running ? labels[1] : labels[0];
     });
     document.querySelectorAll("[data-focus-total]").forEach(label => {
       const total = focusState.totals[label.dataset.focusTotal];
@@ -391,14 +441,20 @@
     function update() {
       const state = readFocus();
       const active = state.active;
+      let ring = false;
       if (next && !active) state.active = next;
       if (!next && active && active.start === expectedStart) {
         const duration = durationOf(active);
-        const elapsed = Math.max(0, Math.min(duration, Date.now() - active.start));
-        if (delta && elapsed < duration) {
+        const elapsed = Math.max(0, Date.now() - active.start);
+        if (expiredOnly) {
+          if (elapsed >= duration && !active.expired) {
+            active.expired = true;
+            ring = true;
+          }
+        } else if (delta) {
           const adjusted = duration + delta * minute;
-          if (adjusted > elapsed && adjusted <= 180 * minute) active.duration = adjusted;
-        } else if (!expiredOnly || elapsed === duration) {
+          if (elapsed < duration && adjusted > elapsed && adjusted <= 180 * minute) active.duration = adjusted;
+        } else {
           state.totals[active.key] = (state.totals[active.key] || 0) + elapsed;
           state.active = null;
         }
@@ -406,6 +462,7 @@
       localStorage.setItem(focusKey, JSON.stringify(state));
       focusState = state;
       paintFocus();
+      if (ring) playFocusSound();
     }
     try {
       if (navigator.locks) await navigator.locks.request(focusKey, update);
@@ -431,26 +488,41 @@
     total.dataset.focusTotal = key;
     if (focusState.totals[key]) total.textContent = labels[2] + " · " + focusTime(focusState.totals[key]);
     body.appendChild(total);
-    body.appendChild(focusBadge(key));
     if (item.completed) return;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.focusStart = key;
     button.className = "button secondary";
-    button.textContent = labels[0];
-    button.disabled = !!focusState.active;
+    const active = focusState.active;
+    const running = active && active.key === key;
+    button.textContent = running ? labels[1] : labels[0];
+    button.disabled = !!active && !running;
     const minutes = document.createElement("input");
     minutes.type = "number";
     minutes.min = "1";
     minutes.max = "180";
     minutes.required = true;
     minutes.value = "25";
+    minutes.dir = "ltr";
+    minutes.dataset.focusInput = key;
+    if (running) {
+      minutes.value = String(durationOf(active) / minute);
+      showFocusInput(minutes, true, focusClock(active.start + durationOf(active) - Date.now()));
+    }
     minutes.setAttribute("aria-label", labels[0] + " (" + labels[3] + ")");
     const controls = document.createElement("label");
     controls.className = "focus-duration";
-    controls.append(minutes, labels[3]);
+    const unit = document.createElement("span");
+    unit.textContent = labels[3];
+    controls.append(minutes, unit);
     button.onclick = () => {
-      if (minutes.reportValidity()) changeFocus({ key, title: item.title, start: Date.now(), duration: minutes.valueAsNumber * minute });
+      if (focusState.active?.key === key) {
+        changeFocus(null, focusState.active.start);
+        return;
+      }
+      if (!minutes.reportValidity()) return;
+      enableFocusSound();
+      changeFocus({ key, title: item.title, start: Date.now(), duration: minutes.valueAsNumber * minute });
     };
     body.append(controls, button);
   }
@@ -461,7 +533,7 @@
     badge.setAttribute("role", "timer");
     const active = focusState.active;
     if (active && keys.split(" ").includes(active.key)) {
-      badge.textContent = focusTime(Math.max(0, active.start + durationOf(active) - Date.now()) + 999);
+      badge.textContent = focusClock(active.start + durationOf(active) - Date.now());
     }
     return badge;
   }
