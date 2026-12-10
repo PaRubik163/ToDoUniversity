@@ -1083,6 +1083,7 @@
       const important = entries.some(function (item) { return taskPriority(item) === "high" && !item.completed; });
       button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "") + (important ? " has-important" : "");
       button.setAttribute("aria-pressed", String(key === selectedCalendarDate));
+      button.dataset.dropDate = key;
       button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:entries.length}) + (important ? ". " + t("urgentDay") : ""));
       button.innerHTML = "<span>" + day + "</span>" + (entries.length ? '<i class="calendar-dot" aria-hidden="true"></i>' : "") + (important ? '<span class="calendar-important" aria-hidden="true">!</span>' : "");
       button.addEventListener("click", function () { selectedCalendarDate = key; renderCalendar(); });
@@ -1095,8 +1096,118 @@
     eventListEl.replaceChildren();
     eventEmptyEl.textContent = t(priorityFilter.value === "all" ? "noEvents" : "noFilteredTasks");
     eventEmptyEl.classList.toggle("hidden", dayItems.length + dayTasks.length > 0);
-    dayItems.forEach(function (item) { eventListEl.appendChild(renderCalendarEvent(item)); });
-    dayTasks.forEach(function (item) { eventListEl.appendChild(renderItem(item)); });
+    const orderKey = focusKey + ":calendar-order:" + selectedCalendarDate;
+    const savedOrder = JSON.parse(localStorage.getItem(orderKey) || "[]");
+    const rows = dayItems.map(item => ({ item, legacy: false })).concat(dayTasks.map(item => ({ item, legacy: true })));
+    const ranks = new Map(savedOrder.map((id, index) => [id, index]));
+    for (const row of rows) row.key = (row.legacy ? "homework-" : "event-") + row.item.id;
+    rows.sort((a, b) => (ranks.get(a.key) ?? rows.length + ranks.size) - (ranks.get(b.key) ?? rows.length + ranks.size));
+    for (const { item, legacy, key } of rows) {
+      const li = legacy ? renderItem(item) : renderCalendarEvent(item);
+      li.dataset.calendarTask = key;
+      if (!item.completed) enableCalendarDrag(li, item, legacy, orderKey);
+      eventListEl.appendChild(li);
+    }
+  }
+
+  let calendarPress = false;
+  function enableCalendarDrag(li, item, legacy, orderKey) {
+    li.addEventListener("pointerdown", down => {
+      if (calendarPress || !down.isPrimary || down.button !== 0 || down.target.closest("button,input,label,select,a")) return;
+      calendarPress = true;
+      const original = Array.from(eventListEl.children);
+      const listeners = new AbortController();
+      const options = { signal: listeners.signal };
+      let ghost, targetDay, frame, x = down.clientX, y = down.clientY;
+      const hold = setTimeout(() => {
+        ghost = document.createElement("div");
+        ghost.className = "calendar-drag-preview";
+        ghost.textContent = item.title;
+        document.body.appendChild(ghost);
+        li.classList.add("calendar-drag-source");
+        window.getSelection()?.removeAllRanges();
+        haptic("selection");
+        frame = requestAnimationFrame(track);
+      }, 400);
+      function locate() {
+        const hit = document.elementFromPoint(x, y);
+        const day = hit?.closest("[data-drop-date]");
+        if (targetDay !== day) targetDay?.classList.remove("calendar-drop-target");
+        targetDay = day;
+        targetDay?.classList.add("calendar-drop-target");
+        const row = hit?.closest("[data-calendar-task]");
+        if (row && row !== li && row.parentNode === eventListEl) {
+          const rect = row.getBoundingClientRect();
+          const before = y < rect.top + rect.height / 2 ? row : row.nextSibling;
+          if (before !== li && before !== li.nextSibling) eventListEl.insertBefore(li, before);
+        }
+        return hit;
+      }
+      function track() {
+        if (!li.isConnected) { clean(); return; }
+        const edge = 56;
+        if (y < edge) window.scrollBy(0, -10);
+        else if (y > window.innerHeight - edge) window.scrollBy(0, 10);
+        ghost.style.left = x + "px";
+        ghost.style.top = y + "px";
+        locate();
+        frame = requestAnimationFrame(track);
+      }
+      function clean() {
+        calendarPress = false;
+        clearTimeout(hold);
+        cancelAnimationFrame(frame);
+        listeners.abort();
+        ghost?.remove();
+        targetDay?.classList.remove("calendar-drop-target");
+        li.classList.remove("calendar-drag-source");
+      }
+      function cancel() {
+        clean();
+        if (ghost && li.isConnected) eventListEl.replaceChildren(...original);
+      }
+      window.addEventListener("blur", cancel, options);
+      li.addEventListener("contextmenu", e => e.preventDefault(), options);
+      li.addEventListener("touchmove", e => { if (ghost && e.cancelable) e.preventDefault(); }, { ...options, passive: false });
+      document.addEventListener("pointermove", e => {
+        if (e.pointerId !== down.pointerId) return;
+        x = e.clientX; y = e.clientY;
+        if (!ghost && Math.hypot(x - down.clientX, y - down.clientY) > 8) cancel();
+      }, options);
+      document.addEventListener("pointercancel", e => { if (e.pointerId === down.pointerId) cancel(); }, options);
+      document.addEventListener("pointerup", async e => {
+        if (e.pointerId !== down.pointerId) return;
+        if (!ghost || !li.isConnected) { clean(); return; }
+        x = e.clientX; y = e.clientY;
+        const hit = locate();
+        const date = targetDay?.dataset.dropDate;
+        clean();
+        if (date && date !== selectedCalendarDate) {
+          eventListEl.replaceChildren(...original);
+          try {
+            await rescheduleTask(item, legacy, legacy ? date : date + item.event_at.slice(10, 16));
+            selectedCalendarDate = date;
+            await loadHomework();
+          } catch (err) { setStatus(t("eventError") + err.message); }
+        } else if (hit && eventListEl.contains(hit)) {
+          const keys = Array.from(eventListEl.children, row => row.dataset.calendarTask);
+          const visible = new Set(keys);
+          const all = calendarEvents.filter(task => eventDateKey(task) === selectedCalendarDate).map(task => "event-" + task.id)
+            .concat(homeworkItems.filter(task => task.deadline === selectedCalendarDate).map(task => "homework-" + task.id));
+          const merged = JSON.parse(localStorage.getItem(orderKey) || "[]").filter(key => all.includes(key));
+          // Keep hidden rows in their slots when a priority filter is active.
+          for (const key of all) if (!merged.includes(key)) merged.push(key);
+          let index = 0;
+          localStorage.setItem(orderKey, JSON.stringify(merged.map(key => visible.has(key) ? keys[index++] : key)));
+        } else eventListEl.replaceChildren(...original);
+      }, options);
+    });
+  }
+
+  function rescheduleTask(item, legacy, value) {
+    const payload = legacy ? Object.assign({}, item, { deadline: value }) : { event_at: value };
+    const path = legacy ? "/api/homework/" + item.id : "/api/events/" + item.id + "/reschedule";
+    return apiFetch(path, { method: "PUT", body: JSON.stringify(payload) });
   }
 
   function eventDateKey(item) {
@@ -1151,9 +1262,7 @@
     actions.append(cancel, save); form.append(title, label, error, actions); dialog.appendChild(form); document.body.appendChild(dialog);
     form.addEventListener("submit", function (event) {
       event.preventDefault(); save.disabled = true;
-      const payload = legacy ? Object.assign({}, item, { deadline: input.value }) : { event_at: input.value };
-      const path = legacy ? "/api/homework/" + item.id : "/api/events/" + item.id + "/reschedule";
-      apiFetch(path, { method: "PUT", body: JSON.stringify(payload) }).then(function () {
+      rescheduleTask(item, legacy, input.value).then(function () {
         calendarMonth = input.value.slice(0, 7); selectedCalendarDate = input.value.slice(0, 10);
         dialog.close(); loadHomework();
       }).catch(function (err) { error.textContent = t("eventError") + err.message; save.disabled = false; });
