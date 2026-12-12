@@ -1087,12 +1087,23 @@
       const button = document.createElement("button");
       const entries = visibleEvents.filter(function (item) { return eventDateKey(item) === key; }).concat(visibleTasks.filter(function (item) { return item.deadline === key; }));
       const important = entries.some(function (item) { return taskPriority(item) === "high" && !item.completed; });
-      button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "") + (important ? " has-important" : "");
+      button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "");
       button.setAttribute("aria-pressed", String(key === selectedCalendarDate));
       button.dataset.dropDate = key;
       if (dayCompletion.has(key)) button.dataset.completion = dayCompletion.get(key);
       button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:entries.length}) + (important ? ". " + t("urgentDay") : ""));
-      button.innerHTML = "<span>" + day + "</span>" + (entries.length ? '<i class="calendar-dot" aria-hidden="true"></i>' : "") + (important ? '<span class="calendar-important" aria-hidden="true">!</span>' : "");
+      button.textContent = String(day);
+      if (entries.length) {
+        const dots = document.createElement("span");
+        dots.className = "calendar-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (const item of entries) {
+          const dot = document.createElement("i");
+          dot.className = taskPriority(item) === "high" ? "calendar-dot urgent" : "calendar-dot";
+          dots.appendChild(dot);
+        }
+        button.appendChild(dots);
+      }
       button.addEventListener("click", function () { selectedCalendarDate = key; renderCalendar(); });
       if (entries.length) button.appendChild(focusBadge(entries.map(item => (item.event_at ? "event-" : "homework-") + item.id).join(" ")));
       calendarGridEl.appendChild(button);
