@@ -1066,6 +1066,12 @@
     renderPermanentSchedules();
     const visibleEvents = calendarEvents.filter(matchesCalendarPriority);
     const visibleTasks = homeworkItems.filter(matchesCalendarPriority);
+    const dayCompletion = new Map();
+    function countTask(date, item) {
+      dayCompletion.set(date, item.completed && dayCompletion.get(date) !== "pending" ? "complete" : "pending");
+    }
+    calendarEvents.forEach(item => countTask(eventDateKey(item), item));
+    homeworkItems.forEach(item => countTask(item.deadline, item));
     const p = calendarMonth.split("-");
     const year = Number(p[0]), month = Number(p[1]) - 1;
     calendarMonthEl.textContent = new Date(year, month, 1).toLocaleDateString(languageLocale(), { month: "long", year: "numeric" });
@@ -1084,6 +1090,7 @@
       button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "") + (important ? " has-important" : "");
       button.setAttribute("aria-pressed", String(key === selectedCalendarDate));
       button.dataset.dropDate = key;
+      if (dayCompletion.has(key)) button.dataset.completion = dayCompletion.get(key);
       button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:entries.length}) + (important ? ". " + t("urgentDay") : ""));
       button.innerHTML = "<span>" + day + "</span>" + (entries.length ? '<i class="calendar-dot" aria-hidden="true"></i>' : "") + (important ? '<span class="calendar-important" aria-hidden="true">!</span>' : "");
       button.addEventListener("click", function () { selectedCalendarDate = key; renderCalendar(); });
