@@ -27,6 +27,7 @@ func newAuthHandler(auth *service.AuthService, limiter ratelimit.Limiter, trustP
 }
 
 type credentials struct {
+	Language string `json:"language"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
@@ -48,7 +49,11 @@ func (h *authHandler) register(w http.ResponseWriter, r *http.Request) {
 	if !enforceRateLimits(h.limiter, w, r, rateLimitPolicy{key: "auth:register:email:" + strings.ToLower(strings.TrimSpace(in.Email)), limit: 3, window: time.Hour}) {
 		return
 	}
-	p, err := h.auth.Register(r.Context(), in.Email, in.Password)
+	language := in.Language
+	if !validLanguage(language) {
+		language = "ru"
+	}
+	p, err := h.auth.Register(r.Context(), in.Email, in.Password, language)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrInvalidRegistration):

@@ -41,7 +41,7 @@ type AuthService struct {
 func NewAuthService(repo repository.AuthRepository, secret string) *AuthService {
 	return &AuthService{repo: repo, secret: []byte(secret), now: time.Now}
 }
-func (s *AuthService) Register(ctx context.Context, email, password string) (TokenPair, error) {
+func (s *AuthService) Register(ctx context.Context, email, password, language string) (TokenPair, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	parsedEmail, emailErr := mail.ParseAddress(email)
 	if len(email) > 254 || emailErr != nil || parsedEmail.Address != email || len(password) < 8 || len(password) > 72 {
@@ -51,7 +51,7 @@ func (s *AuthService) Register(ctx context.Context, email, password string) (Tok
 	if err != nil {
 		return TokenPair{}, err
 	}
-	id, err := s.repo.Create(ctx, email, string(hash))
+	id, err := s.repo.Create(ctx, email, string(hash), language)
 	if err != nil {
 		if errors.Is(err, repository.ErrEmailExists) {
 			return TokenPair{}, ErrEmailExists

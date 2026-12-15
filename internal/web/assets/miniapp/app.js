@@ -194,6 +194,19 @@
     Object.assign(translations[locale], extraTaskTranslations[locale]);
   });
 
+  Object.assign(translations.en, {
+    linkTelegram: "Link Telegram", signOut: "Sign out", closeDialog: "Close",
+    linkInstructions: "Send /link CODE to the bot in a private chat, replacing CODE with the code below. It expires in 10 minutes.",
+    copyCode: "Copy code", codeCopied: "Copied", selectCode: "Select the code manually",
+    linkFailed: "Could not create a link code: {error}", sessionExpired: "Your session has expired. Sign in again."
+  });
+  Object.assign(translations.ru, {
+    linkTelegram: "Связать Telegram", signOut: "Выйти из аккаунта", closeDialog: "Закрыть",
+    linkInstructions: "Отправьте боту в личном чате /link КОД, заменив КОД на код ниже. Он действует 10 минут.",
+    copyCode: "Скопировать код", codeCopied: "Скопировано", selectCode: "Выделите код вручную",
+    linkFailed: "Не удалось создать код: {error}", sessionExpired: "Сессия завершена. Войдите снова."
+  });
+
   const tg = window.Telegram && window.Telegram.WebApp;
   const initData = tg ? tg.initData : "";
   const webLink = document.getElementById("web-link");
@@ -205,7 +218,7 @@
       if (!webLink.dataset.bound) {
         webLink.dataset.bound = "true";
         webLink.addEventListener("click", function () {
-          apiFetch("/api/auth/link-code", {method:"POST"}).then(showLinkCode).catch(function (err) { setStatus("Не удалось создать код: " + err.message); });
+          apiFetch("/api/auth/link-code", {method:"POST"}).then(showLinkCode).catch(function (err) { setStatus(t("linkFailed", {error: err.message})); });
         });
       }
     } else if (webLink) webLink.classList.add("hidden");
@@ -233,8 +246,8 @@
   document.getElementById("copy-link-code").addEventListener("click", function () {
     const code = document.getElementById("link-code-value").textContent;
     function copied(fallbackResult) {
-      this.textContent = fallbackResult ? "Скопировано" : "Выделите код вручную";
-      if (fallbackResult) setTimeout(() => { this.textContent = "Скопировать код"; }, 1800);
+      this.textContent = t(fallbackResult ? "codeCopied" : "selectCode");
+      if (fallbackResult) setTimeout(() => { this.textContent = t("copyCode"); }, 1800);
     }
     function fallbackCopy() {
       const field = document.createElement("textarea"); field.value = code; field.setAttribute("readonly", "");
@@ -243,8 +256,8 @@
     }
     if (!navigator.clipboard || !navigator.clipboard.writeText) { fallbackCopy.call(this); return; }
     navigator.clipboard.writeText(code).then(function () {
-      this.textContent = "Скопировано";
-      setTimeout(() => { this.textContent = "Скопировать код"; }, 1800);
+      this.textContent = t("codeCopied");
+      setTimeout(() => { this.textContent = t("copyCode"); }, 1800);
     }.bind(this)).catch(fallbackCopy.bind(this));
   });
   document.getElementById("close-link-code").addEventListener("click", function () { linkCodeDialog.close(); });
@@ -329,7 +342,8 @@
   let currentSection = "calendar";
   let homeworkItems = [];
   let selectedMonth = "";
-  let language = telegramLanguage();
+  const savedLanguage = !initData && localStorage.getItem("account_language");
+  let language = Object.hasOwn(translations, savedLanguage) ? savedLanguage : telegramLanguage();
   let focusKey = "";
   let focusState = { active: null, totals: {} };
   let focusInterval;
@@ -782,8 +796,7 @@
 
   function updateTaskReminderDisplay() {
     const days = Number(taskReminderDaysInput.value);
-    const unitKey = language === "en" ? "dayUnit" : days === 1 ? "dayUnitOne" : days >= 2 && days <= 4 ? "dayUnitFew" : "dayUnit";
-    taskReminderValueEl.textContent = days + " " + t(unitKey);
+    taskReminderValueEl.textContent = days + " " + dayUnit(days);
     taskReminderValueEl.value = taskReminderValueEl.textContent;
     taskReminderDaysInput.style.setProperty("--reminder-progress", ((days - 1) / 19 * 100) + "%");
     formEl.dataset.reminderZone = days <= 5 ? "pink" : days <= 14 ? "orange" : "blue";
@@ -828,6 +841,7 @@
       .then(function () {
         haptic("notificationSuccess");
         settingsOriginalLanguage = selectedLanguage;
+        localStorage.setItem("account_language", selectedLanguage);
         settingsOriginalTheme = selectedTheme;
         settingsOriginalAccent = selectedAccent;
         settingsOriginalColorScheme = selectedColorScheme;
@@ -873,9 +887,9 @@
       .then(function (results) {
         homeworkItems = results[0] || [];
         language = results[2].language || telegramLanguage();
+        localStorage.setItem("account_language", language);
         focusKey = "todo-focus:" + results[2].account_id;
         focusState = readFocus();
-        paintFocus();
         designTheme = results[2].design_theme || "liquid";
         settingsOriginalTheme = designTheme;
         liquidAccent = results[2].liquid_accent || "blue";
@@ -1816,7 +1830,7 @@
   function renewWebSession() {
     if (!refreshInFlight) {
       refreshInFlight = fetch("/api/auth/refresh", {method:"POST", credentials:"same-origin"}).then(function (response) {
-        if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
+        if (!response.ok) throw new Error(t("sessionExpired"));
         return response.json();
       }).then(function (renewed) {
         localStorage.setItem("access_token", renewed.access_token);
@@ -1895,7 +1909,11 @@
     document.querySelectorAll("[data-i18n-placeholder]").forEach(function (element) {
       element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
     });
+    document.querySelectorAll("[data-i18n-title]").forEach(function (element) {
+      element.title = t(element.dataset.i18nTitle);
+    });
     languageSelectEl.value = language;
+    paintFocus();
     renderScheduleDays(false);
     addToggleEl.setAttribute("aria-label", t("addEvent"));
     updateMonthPickerLabel();
@@ -1932,4 +1950,6 @@
       tg.HapticFeedback.notificationOccurred(type === "notificationSuccess" ? "success" : "error");
     }
   }
+
+  applyLanguage();
 })();

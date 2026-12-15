@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -12,10 +12,12 @@
 </head>
 <body data-theme="liquid" data-accent="blue">
   <main class="app">
-    <header class="header"><h1>Задачи</h1></header>
+    <header class="header"><h1 data-copy="tasks">Задачи</h1>
+      <select id="auth-language" class="language-select" aria-label="Язык"><option value="ru">Русский</option><option value="en">English</option></select>
+    </header>
     <nav class="sections" aria-label="Авторизация">
-      <button class="section-button tab active" type="button" data-mode="login">Войти</button>
-      <button class="section-button tab" type="button" data-mode="register">Создать аккаунт</button>
+      <button class="section-button tab active" type="button" data-copy="login" data-mode="login">Войти</button>
+      <button class="section-button tab" type="button" data-copy="register" data-mode="register">Создать аккаунт</button>
     </nav>
     <section class="add-form" aria-labelledby="heading">
       <div>
@@ -23,11 +25,11 @@
         <p class="auth-subtitle" id="subheading">Войдите, чтобы продолжить планировать.</p>
       </div>
       <form id="auth-form">
-        <label for="email">Электронная почта
+        <label for="email"><span data-copy="email">Электронная почта</span>
           <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
         </label>
         <div class="password-field">
-          <label for="password">Пароль</label>
+          <label for="password" data-copy="password">Пароль</label>
           <div class="password-control">
             <input id="password" type="password" autocomplete="current-password" placeholder="Минимум 8 символов" required minlength="8" maxlength="72">
             <button id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Показать</button>

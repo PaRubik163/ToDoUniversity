@@ -14,7 +14,7 @@ type AuthRepository struct{ db *sql.DB }
 
 func NewAuthRepository(db *sql.DB) *AuthRepository { return &AuthRepository{db: db} }
 
-func (r *AuthRepository) Create(ctx context.Context, email, passwordHash string) (int64, error) {
+func (r *AuthRepository) Create(ctx context.Context, email, passwordHash, language string) (int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -31,7 +31,7 @@ func (r *AuthRepository) Create(ctx context.Context, email, passwordHash string)
 		}
 		return 0, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO user_settings(chat_id,language) VALUES($1,'ru')`, id); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO user_settings(chat_id,language) VALUES($1,$2)`, id, language); err != nil {
 		return 0, err
 	}
 	if err = tx.Commit(); err != nil {

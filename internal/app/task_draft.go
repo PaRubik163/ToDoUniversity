@@ -18,7 +18,10 @@ type draftCallback struct {
 	ID      string
 	Data    string
 	Message *Message
-	From    struct{ ID int64 }
+	From    struct {
+		ID           int64
+		LanguageCode string `json:"language_code"`
+	}
 }
 
 type taskFields struct{ Title, Date, Time, Reminder string }
@@ -62,28 +65,28 @@ func parseWeekdayDeadline(text string, now time.Time) (taskFields, bool) {
 	return f, true
 }
 
-func (b *Bot) previewTask(ctx context.Context, msg *Message) error {
+func (b *Bot) previewTask(ctx context.Context, msg *Message, lang botLanguage) error {
 	chat := msg.Chat.ID
 	allowed, _, err := b.limiter.Allow(ctx, fmt.Sprintf("telegram:task:%d", chat), 10, 10*time.Minute)
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return b.sendMessage(ctx, chat, "Слишком много запросов. Попробуйте позже.")
+		return b.sendMessage(ctx, chat, lang.pick("Слишком много запросов. Попробуйте позже.", "Too many requests. Try again later."))
 	}
 	now := time.Now().In(b.config.Timezone)
 	fields, parsed := parseWeekdayDeadline(msg.Text, now)
 	if !parsed {
 		key := os.Getenv("GROQ_API_KEY")
 		if key == "" {
-			return b.sendMessage(ctx, chat, "Разбор свободного текста пока не настроен. Можно добавить задачу через календарь или по образцу:\n"+formatExample)
+			return b.sendMessage(ctx, chat, lang.pick("Разбор свободного текста пока не настроен. Можно добавить задачу через календарь или по образцу:\n", "Free-text entry is unavailable. Use the calendar or send a task like this:\n")+lang.pick(formatExample, englishExample))
 		}
 		fields, err = b.parseTaskWithGroq(ctx, msg.Text, key, now)
 		if err != nil {
 			return err
 		}
 	}
-	return b.sendDraftPreview(ctx, msg, fields, now)
+	return b.sendDraftPreview(ctx, msg, fields, now, lang)
 }
 
 func (b *Bot) parseTaskWithGroq(ctx context.Context, text, key string, now time.Time) (taskFields, error) {
@@ -124,11 +127,11 @@ func (b *Bot) parseTaskWithGroq(ctx context.Context, text, key string, now time.
 	return fields, nil
 }
 
-func (b *Bot) sendDraftPreview(ctx context.Context, msg *Message, fields taskFields, now time.Time) error {
+func (b *Bot) sendDraftPreview(ctx context.Context, msg *Message, fields taskFields, now time.Time, lang botLanguage) error {
 	chat := msg.Chat.ID
 	at, reminder, allDay, ok := fields.resolve(now)
 	if !ok {
-		return b.sendMessage(ctx, chat, "Уточните задачу и дату одним сообщением. Если нужно напоминание, укажите, когда его прислать.")
+		return b.sendMessage(ctx, chat, lang.pick("Уточните задачу и дату одним сообщением. Если нужно напоминание, укажите, когда его прислать.", "Send the task and date in one message. If you want a reminder, include when to send it."))
 	}
 	_, err := b.db.ExecContext(ctx, `INSERT INTO telegram_task_drafts(chat_id,message_id,title,event_at,reminder_at,all_day) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT(chat_id,message_id) DO UPDATE SET title=excluded.title,event_at=excluded.event_at,reminder_at=excluded.reminder_at,all_day=excluded.all_day`, chat, msg.MessageID, fields.Title, at, reminder, allDay)
 	if err != nil {
@@ -136,13 +139,13 @@ func (b *Bot) sendDraftPreview(ctx context.Context, msg *Message, fields taskFie
 	}
 	date := at.Format("02.01.2006 15:04")
 	if allDay {
-		date = at.Format("02.01.2006") + " · весь день"
+		date = at.Format("02.01.2006") + lang.pick(" · весь день", " · all day")
 	}
-	remind := "Без напоминания"
+	remind := lang.pick("Без напоминания", "No reminder")
 	if reminder != nil {
-		remind = "Напомнить " + reminder.Format("02.01.2006 в 15:04")
+		remind = lang.pick("Напомнить ", "Remind me on ") + reminder.Format(lang.pick("02.01.2006 в 15:04", "Jan 2, 2006 at 15:04"))
 	}
-	markup := fmt.Sprintf(`{"inline_keyboard":[[{"text":"Создать","callback_data":"create:%d"},{"text":"Изменить","callback_data":"edit:%d"}]]}`, msg.MessageID, msg.MessageID)
+	markup := fmt.Sprintf(`{"inline_keyboard":[[{"text":"%s","callback_data":"create:%d"},{"text":"%s","callback_data":"edit:%d"}]]}`, lang.pick("Создать", "Create"), msg.MessageID, lang.pick("Изменить", "Edit"), msg.MessageID)
 	return b.sendKeyboard(ctx, chat, fields.Title+"\n"+date+"\n"+remind+"\n"+now.Location().String(), markup)
 }
 
@@ -178,22 +181,23 @@ func (b *Bot) handleDraftButton(ctx context.Context, q *draftCallback) error {
 		resp.Body.Close()
 	}
 	chat := q.From.ID
+	lang := b.chatLanguage(ctx, chat, q.From.LanguageCode)
 	query := `DELETE FROM telegram_task_drafts WHERE chat_id=$1 AND message_id=$2`
-	reply := "Пришлите задачу ещё раз с исправлениями."
+	reply := lang.pick("Пришлите задачу ещё раз с исправлениями.", "Send the task again with your changes.")
 	if action == "create" {
 		query = `WITH draft AS (DELETE FROM telegram_task_drafts WHERE chat_id=$1 AND message_id=$2 AND event_at>=now() AND (reminder_at IS NULL OR reminder_at>=now()) RETURNING *) INSERT INTO calendar_events(chat_id,title,event_at,reminder_at,all_day) SELECT chat_id,title,event_at,reminder_at,all_day FROM draft`
-		reply = "Задача добавлена в календарь."
+		reply = lang.pick("Задача добавлена в календарь.", "Task added to the calendar.")
 	}
 	result, err := b.db.ExecContext(ctx, query, chat, id)
 	if err != nil {
-		return b.sendMessage(ctx, chat, "Не удалось обработать черновик. Попробуйте ещё раз.")
+		return b.sendMessage(ctx, chat, lang.pick("Не удалось обработать черновик. Попробуйте ещё раз.", "Could not process the draft. Please try again."))
 	}
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
 	if count == 0 {
-		reply = "Карточка уже обработана или устарела. Чтобы создать новую, пришлите задачу ещё раз."
+		reply = lang.pick("Карточка уже обработана или устарела. Чтобы создать новую, пришлите задачу ещё раз.", "This draft was already processed or has expired. Send the task again to create a new draft.")
 	}
 	return b.sendMessage(ctx, chat, reply)
 }

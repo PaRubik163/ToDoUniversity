@@ -669,7 +669,7 @@ func (b *Bot) setMenuButton(ctx context.Context) error {
 	payload := struct {
 		MenuButton menuButton `json:"menu_button"`
 	}{
-		MenuButton: menuButton{Type: "web_app", Text: "Задания", WebApp: &webAppInfo{URL: b.config.MiniAppURL}},
+		MenuButton: menuButton{Type: "web_app", Text: "ToDoUniversity", WebApp: &webAppInfo{URL: b.config.MiniAppURL}},
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
