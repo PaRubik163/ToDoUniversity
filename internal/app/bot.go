@@ -67,14 +67,9 @@ func New(appConfig config.Config, db *sql.DB, limiter ratelimit.Limiter) *Bot {
 
 // Run starts background reminders, the Mini App server, and Telegram polling.
 func (b *Bot) Run(ctx context.Context) error {
-	if b.config.MiniAppURL != "" {
-		if err := b.setMenuButton(ctx); err != nil {
-			log.Printf("set menu button: %v", err)
-		}
-	} else {
-		log.Println("MINI_APP_URL not set: skipping Telegram menu button, mini app will only be reachable directly by URL")
+	if err := b.setMenuButton(ctx); err != nil {
+		log.Printf("configure Telegram menu: %v", err)
 	}
-
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	type workerResult struct {
@@ -223,6 +218,8 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 			return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Код привязки недействителен или истёк. Создайте новый на сайте.", "This link code is invalid or has expired. Get a new code on the website."))
 		}
 		return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Аккаунты связаны. Обновите страницу сайта — там появятся ваши прежние задачи Telegram.", "Accounts linked. Refresh the website to see your existing Telegram tasks."))
+	case msg.Chat.Type == "private" && text == "/"+todayCommand:
+		return b.sendTodayTasks(ctx, msg.Chat.ID, lang)
 	case text == "/list" || text == "Список":
 		return b.sendHomeworkList(ctx, lang, msg.Chat.ID)
 	case strings.HasPrefix(text, "/delete") || strings.HasPrefix(text, "Удалить"):

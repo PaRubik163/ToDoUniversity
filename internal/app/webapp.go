@@ -653,30 +653,23 @@ func writeJSON(w http.ResponseWriter, v interface{}) {
 	}
 }
 
-// setMenuButton configures the bot's persistent menu button to open the Mini
-// App. It's a no-op if MiniAppURL isn't configured.
 func (b *Bot) setMenuButton(ctx context.Context) error {
-	if b.config.MiniAppURL == "" {
-		return nil
+	for _, language := range []string{"", "ru", "es", "zh", "hy", "ar"} {
+		copy := todayCopy(language)
+		payload := map[string]any{"scope": map[string]string{"type": "all_private_chats"}, "language_code": language, "commands": []map[string]string{{"command": todayCommand, "description": copy.heading}}}
+		if err := b.configureTelegram(ctx, "setMyCommands", payload); err != nil {
+			return err
+		}
 	}
-	type webAppInfo struct {
-		URL string `json:"url"`
-	}
-	type menuButton struct {
-		Type   string      `json:"type"`
-		Text   string      `json:"text"`
-		WebApp *webAppInfo `json:"web_app"`
-	}
-	payload := struct {
-		MenuButton menuButton `json:"menu_button"`
-	}{
-		MenuButton: menuButton{Type: "web_app", Text: "ToDoUniversity", WebApp: &webAppInfo{URL: b.config.MiniAppURL}},
-	}
+	return b.configureTelegram(ctx, "setChatMenuButton", map[string]any{"menu_button": map[string]string{"type": "commands"}})
+}
+
+func (b *Bot) configureTelegram(ctx context.Context, method string, payload any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/setChatMenuButton", b.config.TelegramBotToken)
+	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/%s", b.config.TelegramBotToken, method)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(string(body)))
 	if err != nil {
 		return err
