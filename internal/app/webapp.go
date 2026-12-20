@@ -72,6 +72,7 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/events/", b.withAuth(b.handleEventItem, userService, authService))
 	mux.HandleFunc("/api/event-schedules", b.withAuth(b.handleEventSchedules, userService, authService))
 	mux.HandleFunc("/api/event-schedules/", b.withAuth(b.handleStopEventSchedule, userService, authService))
+	mux.HandleFunc("/api/calendar-order", b.withAuth(b.handleCalendarOrder, userService, authService))
 	mux.HandleFunc("/api/settings", b.withAuth(b.handleSettings, userService, authService))
 	mux.HandleFunc("/api/analytics", b.withAuth(b.handleAnalytics, userService, authService))
 	mux.HandleFunc("/api/analytics/day", b.withAuth(b.handleAnalyticsDay, userService, authService))
@@ -730,4 +731,39 @@ func (b *Bot) sendKeyboard(ctx context.Context, chatID int64, text, markup strin
 		return fmt.Errorf("telegram status: %s", resp.Status)
 	}
 	return nil
+}
+
+func (b *Bot) handleCalendarOrder(w http.ResponseWriter, r *http.Request, userID int64) {
+	switch r.Method {
+	case http.MethodGet:
+		var orders string
+		err := b.db.QueryRowContext(r.Context(), `SELECT COALESCE(jsonb_object_agg(to_char(day,'YYYY-MM-DD'),keys),'{}') FROM calendar_day_order WHERE chat_id=$1`, userID).Scan(&orders)
+		if err != nil {
+			http.Error(w, "load order failed", 500)
+			return
+		}
+		writeJSON(w, json.RawMessage(orders))
+	case http.MethodPut:
+		var req struct {
+			Day  string
+			Keys []string
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil || req.Keys == nil {
+			http.Error(w, "invalid order", 400)
+			return
+		}
+		if _, err := time.Parse("2006-01-02", req.Day); err != nil {
+			http.Error(w, "invalid day", 400)
+			return
+		}
+		keys, _ := json.Marshal(req.Keys)
+		_, err := b.db.ExecContext(r.Context(), `INSERT INTO calendar_day_order(chat_id,day,keys) VALUES($1,$2,$3) ON CONFLICT(chat_id,day) DO UPDATE SET keys=excluded.keys`, userID, req.Day, string(keys))
+		if err != nil {
+			http.Error(w, "save order failed", 500)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
 }

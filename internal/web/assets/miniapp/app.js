@@ -881,10 +881,12 @@
     colorSchemeInputs.forEach(function (input) { input.checked = input.value === colorScheme; });
   }
 
+  var calendarOrders = {};
   function loadHomework() {
     setStatus(t("loading"));
-    return Promise.all([apiFetch("/api/homework"), fetchAnalytics(), apiFetch("/api/settings"), fetchCalendarEvents(), apiFetch("/api/event-schedules")])
+    return Promise.all([apiFetch("/api/homework"), fetchAnalytics(), apiFetch("/api/settings"), fetchCalendarEvents(), apiFetch("/api/event-schedules"), apiFetch("/api/calendar-order")])
       .then(function (results) {
+        calendarOrders = results[5];
         homeworkItems = results[0] || [];
         language = results[2].language || telegramLanguage();
         localStorage.setItem("account_language", language);
@@ -1065,6 +1067,22 @@
       .catch(function (err) { setStatus(t("eventError") + err.message); });
   }
 
+  async function refreshCalendar() {
+    if (document.hidden || currentSection !== "calendar" || calendarPress) return;
+    const month = calendarMonth;
+    try {
+      const [tasks, events, orders] = await Promise.all([apiFetch("/api/homework"), fetchCalendarEvents(), apiFetch("/api/calendar-order")]);
+      if (month !== calendarMonth || currentSection !== "calendar" || calendarPress) return;
+      if (JSON.stringify([tasks, events, orders]) === JSON.stringify([homeworkItems, calendarEvents, calendarOrders])) return;
+      homeworkItems = tasks || [];
+      calendarEvents = events || [];
+      calendarOrders = orders;
+      renderCalendar();
+    } catch (err) { setStatus(t("loadTasksError") + err.message); }
+  }
+  document.addEventListener("visibilitychange", refreshCalendar);
+  setInterval(refreshCalendar, 15000);
+
   function fetchCalendarEvents() { return apiFetch("/api/events?month=" + encodeURIComponent(calendarMonth)); }
 
   function taskPriority(item) { return item.priority || "medium"; }
@@ -1131,7 +1149,7 @@
     eventEmptyEl.textContent = t(priorityFilter.value === "all" ? "noEvents" : "noFilteredTasks");
     eventEmptyEl.classList.toggle("hidden", dayItems.length + dayTasks.length > 0);
     const orderKey = focusKey + ":calendar-order:" + selectedCalendarDate;
-    const savedOrder = JSON.parse(localStorage.getItem(orderKey) || "[]");
+    const savedOrder = calendarOrders?.[selectedCalendarDate] || JSON.parse(localStorage.getItem(orderKey) || "[]");
     const rows = dayItems.map(item => ({ item, legacy: false })).concat(dayTasks.map(item => ({ item, legacy: true })));
     const ranks = new Map(savedOrder.map((id, index) => [id, index]));
     for (const row of rows) row.key = (row.legacy ? "homework-" : "event-") + row.item.id;
@@ -1282,11 +1300,13 @@
           const all = calendarEvents.filter(task => eventDateKey(task) === date).map(task => "event-" + task.id)
             .concat(homeworkItems.filter(task => task.deadline === date).map(task => "homework-" + task.id));
           if (!all.includes(li.dataset.calendarTask)) all.push(li.dataset.calendarTask);
-          const merged = JSON.parse(localStorage.getItem(orderKey) || "[]").filter(key => all.includes(key));
+          const merged = (calendarOrders[date] || JSON.parse(localStorage.getItem(orderKey) || "[]")).filter(key => all.includes(key));
           // Keep hidden rows in their slots when a priority filter is active.
           for (const key of all) if (!merged.includes(key)) merged.push(key);
           let index = 0;
-          localStorage.setItem(orderKey, JSON.stringify(merged.map(key => visible.has(key) ? keys[index++] : key)));
+          const order = merged.map(key => visible.has(key) ? keys[index++] : key);
+          await apiFetch("/api/calendar-order", { method: "PUT", body: JSON.stringify({ day: date, keys: order }) });
+          calendarOrders[date] = order;
           if (date !== sourceDate) await loadHomework();
           else renderCalendar();
         } catch (err) {
