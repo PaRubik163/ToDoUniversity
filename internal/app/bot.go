@@ -67,14 +67,9 @@ func New(appConfig config.Config, db *sql.DB, limiter ratelimit.Limiter) *Bot {
 
 // Run starts background reminders, the Mini App server, and Telegram polling.
 func (b *Bot) Run(ctx context.Context) error {
-	if b.config.MiniAppURL != "" {
-		if err := b.setMenuButton(ctx); err != nil {
-			log.Printf("set menu button: %v", err)
-		}
-	} else {
-		log.Println("MINI_APP_URL not set: skipping Telegram menu button, mini app will only be reachable directly by URL")
+	if err := b.setMenuButton(ctx); err != nil {
+		log.Printf("configure Telegram menu: %v", err)
 	}
-
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	type workerResult struct {
@@ -181,6 +176,11 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 	text := strings.TrimSpace(msg.Text)
 	switch {
 	case text == "/start":
+		if msg.Chat.Type == "private" {
+			if err := b.configureTelegram(ctx, "setChatMenuButton", map[string]any{"chat_id": msg.Chat.ID, "menu_button": map[string]string{"type": "commands"}}); err != nil {
+				log.Printf("set chat command menu: %v", err)
+			}
+		}
 		if _, err := b.db.ExecContext(ctx, `INSERT INTO user_settings (chat_id, language) VALUES ($1, $2) ON CONFLICT (chat_id) DO NOTHING`, msg.Chat.ID, normalizedLanguage(msg.From.LanguageCode)); err != nil {
 			log.Printf("save Telegram language: %v", err)
 		}
@@ -223,6 +223,8 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 			return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Код привязки недействителен или истёк. Создайте новый на сайте.", "This link code is invalid or has expired. Get a new code on the website."))
 		}
 		return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Аккаунты связаны. Обновите страницу сайта — там появятся ваши прежние задачи Telegram.", "Accounts linked. Refresh the website to see your existing Telegram tasks."))
+	case msg.Chat.Type == "private" && text == "/"+todayCommand:
+		return b.sendTodayTasks(ctx, msg.Chat.ID, lang)
 	case text == "/list" || text == "Список":
 		return b.sendHomeworkList(ctx, lang, msg.Chat.ID)
 	case strings.HasPrefix(text, "/delete") || strings.HasPrefix(text, "Удалить"):
