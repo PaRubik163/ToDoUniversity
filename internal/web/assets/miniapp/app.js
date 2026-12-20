@@ -984,15 +984,17 @@
     let startY = 0;
     let targetId = item.id;
     li.addEventListener("pointerdown", function (event) {
-      if (event.target.closest("button")) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest("button,input,label,select,a")) return;
       pointerId = event.pointerId;
       startY = event.clientY;
       targetId = item.id;
+      if (event.pointerType === "mouse") event.preventDefault();
+      li.setPointerCapture(pointerId);
       pressTimer = window.setTimeout(function () {
         dragging = true;
         li.classList.add("is-dragging");
         if (navigator.vibrate) navigator.vibrate(25);
-      }, 400);
+      }, event.pointerType === "mouse" ? 0 : 400);
     });
     li.addEventListener("pointermove", function (event) {
       if (event.pointerId !== pointerId) return;
@@ -1004,10 +1006,11 @@
       event.preventDefault();
       const underPointer = document.elementFromPoint(event.clientX, event.clientY);
       const other = underPointer && underPointer.closest("#list .item");
-      if (other && other !== li) {
+      if (other && other !== li && !other.classList.contains("is-done")) {
         targetId = Number(other.dataset.taskId);
         const rect = other.getBoundingClientRect();
         other.parentNode.insertBefore(li, event.clientY < rect.top + rect.height / 2 ? other : other.nextSibling);
+        li.setPointerCapture(pointerId);
       }
     });
     function finishDrag(event) {
@@ -1183,10 +1186,12 @@
       const options = { signal: listeners.signal };
       let ghost, targetDay, hoverSince, frame, lastFrame, offsetX, offsetY;
       let x = point.clientX, y = point.clientY;
-      const hold = setTimeout(() => {
+      const mouse = !touch && down.pointerType === "mouse";
+      if (mouse) down.preventDefault();
+      function startDrag() {
         const rect = li.getBoundingClientRect();
-        offsetX = x - rect.left;
-        offsetY = y - rect.top;
+        offsetX = point.clientX - rect.left;
+        offsetY = point.clientY - rect.top;
         ghost = li.cloneNode(true);
         ghost.inert = true;
         ghost.setAttribute("aria-hidden", "true");
@@ -1199,7 +1204,8 @@
         li.classList.add("calendar-drag-source");
         window.getSelection()?.removeAllRanges();
         frame = requestAnimationFrame(track);
-      }, 400);
+      }
+      const hold = mouse ? null : setTimeout(startDrag, 400);
       function openDay(day) {
         selectedCalendarDate = day;
         renderCalendar(li);
@@ -1275,7 +1281,10 @@
         if (!current) return;
         if (ghost && e.cancelable) e.preventDefault();
         x = current.clientX; y = current.clientY;
-        if (!ghost && Math.hypot(x - point.clientX, y - point.clientY) > 8) cancel();
+        if (!ghost && Math.hypot(x - point.clientX, y - point.clientY) > (mouse ? 4 : 8)) {
+          if (mouse) startDrag();
+          else cancel();
+        }
       }, { ...options, capture: true, passive: false });
       document.addEventListener(touch ? "touchcancel" : "pointercancel", e => { if (contact(e)) cancel(); }, options);
       document.addEventListener(touch ? "touchend" : "pointerup", async e => {
