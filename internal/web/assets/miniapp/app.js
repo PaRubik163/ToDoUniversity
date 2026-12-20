@@ -194,6 +194,19 @@
     Object.assign(translations[locale], extraTaskTranslations[locale]);
   });
 
+  Object.assign(translations.en, {
+    linkTelegram: "Link Telegram", signOut: "Sign out", closeDialog: "Close",
+    linkInstructions: "Send /link CODE to the bot in a private chat, replacing CODE with the code below. It expires in 10 minutes.",
+    copyCode: "Copy code", codeCopied: "Copied", selectCode: "Select the code manually",
+    linkFailed: "Could not create a link code: {error}", sessionExpired: "Your session has expired. Sign in again."
+  });
+  Object.assign(translations.ru, {
+    linkTelegram: "Связать Telegram", signOut: "Выйти из аккаунта", closeDialog: "Закрыть",
+    linkInstructions: "Отправьте боту в личном чате /link КОД, заменив КОД на код ниже. Он действует 10 минут.",
+    copyCode: "Скопировать код", codeCopied: "Скопировано", selectCode: "Выделите код вручную",
+    linkFailed: "Не удалось создать код: {error}", sessionExpired: "Сессия завершена. Войдите снова."
+  });
+
   const tg = window.Telegram && window.Telegram.WebApp;
   const initData = tg ? tg.initData : "";
   const webLink = document.getElementById("web-link");
@@ -205,7 +218,7 @@
       if (!webLink.dataset.bound) {
         webLink.dataset.bound = "true";
         webLink.addEventListener("click", function () {
-          apiFetch("/api/auth/link-code", {method:"POST"}).then(showLinkCode).catch(function (err) { setStatus("Не удалось создать код: " + err.message); });
+          apiFetch("/api/auth/link-code", {method:"POST"}).then(showLinkCode).catch(function (err) { setStatus(t("linkFailed", {error: err.message})); });
         });
       }
     } else if (webLink) webLink.classList.add("hidden");
@@ -233,8 +246,8 @@
   document.getElementById("copy-link-code").addEventListener("click", function () {
     const code = document.getElementById("link-code-value").textContent;
     function copied(fallbackResult) {
-      this.textContent = fallbackResult ? "Скопировано" : "Выделите код вручную";
-      if (fallbackResult) setTimeout(() => { this.textContent = "Скопировать код"; }, 1800);
+      this.textContent = t(fallbackResult ? "codeCopied" : "selectCode");
+      if (fallbackResult) setTimeout(() => { this.textContent = t("copyCode"); }, 1800);
     }
     function fallbackCopy() {
       const field = document.createElement("textarea"); field.value = code; field.setAttribute("readonly", "");
@@ -243,8 +256,8 @@
     }
     if (!navigator.clipboard || !navigator.clipboard.writeText) { fallbackCopy.call(this); return; }
     navigator.clipboard.writeText(code).then(function () {
-      this.textContent = "Скопировано";
-      setTimeout(() => { this.textContent = "Скопировать код"; }, 1800);
+      this.textContent = t("codeCopied");
+      setTimeout(() => { this.textContent = t("copyCode"); }, 1800);
     }.bind(this)).catch(fallbackCopy.bind(this));
   });
   document.getElementById("close-link-code").addEventListener("click", function () { linkCodeDialog.close(); });
@@ -329,7 +342,8 @@
   let currentSection = "calendar";
   let homeworkItems = [];
   let selectedMonth = "";
-  let language = telegramLanguage();
+  const savedLanguage = !initData && localStorage.getItem("account_language");
+  let language = Object.hasOwn(translations, savedLanguage) ? savedLanguage : telegramLanguage();
   let focusKey = "";
   let focusState = { active: null, totals: {} };
   let focusInterval;
@@ -782,8 +796,7 @@
 
   function updateTaskReminderDisplay() {
     const days = Number(taskReminderDaysInput.value);
-    const unitKey = language === "en" ? "dayUnit" : days === 1 ? "dayUnitOne" : days >= 2 && days <= 4 ? "dayUnitFew" : "dayUnit";
-    taskReminderValueEl.textContent = days + " " + t(unitKey);
+    taskReminderValueEl.textContent = days + " " + dayUnit(days);
     taskReminderValueEl.value = taskReminderValueEl.textContent;
     taskReminderDaysInput.style.setProperty("--reminder-progress", ((days - 1) / 19 * 100) + "%");
     formEl.dataset.reminderZone = days <= 5 ? "pink" : days <= 14 ? "orange" : "blue";
@@ -828,6 +841,7 @@
       .then(function () {
         haptic("notificationSuccess");
         settingsOriginalLanguage = selectedLanguage;
+        localStorage.setItem("account_language", selectedLanguage);
         settingsOriginalTheme = selectedTheme;
         settingsOriginalAccent = selectedAccent;
         settingsOriginalColorScheme = selectedColorScheme;
@@ -873,9 +887,9 @@
       .then(function (results) {
         homeworkItems = results[0] || [];
         language = results[2].language || telegramLanguage();
+        localStorage.setItem("account_language", language);
         focusKey = "todo-focus:" + results[2].account_id;
         focusState = readFocus();
-        paintFocus();
         designTheme = results[2].design_theme || "liquid";
         settingsOriginalTheme = designTheme;
         liquidAccent = results[2].liquid_accent || "blue";
@@ -1062,10 +1076,16 @@
     return badge;
   }
 
-  function renderCalendar() {
+  function renderCalendar(dragSource) {
     renderPermanentSchedules();
     const visibleEvents = calendarEvents.filter(matchesCalendarPriority);
     const visibleTasks = homeworkItems.filter(matchesCalendarPriority);
+    const dayCompletion = new Map();
+    function countTask(date, item) {
+      dayCompletion.set(date, item.completed && dayCompletion.get(date) !== "pending" ? "complete" : "pending");
+    }
+    calendarEvents.forEach(item => countTask(eventDateKey(item), item));
+    homeworkItems.forEach(item => countTask(item.deadline, item));
     const p = calendarMonth.split("-");
     const year = Number(p[0]), month = Number(p[1]) - 1;
     calendarMonthEl.textContent = new Date(year, month, 1).toLocaleDateString(languageLocale(), { month: "long", year: "numeric" });
@@ -1081,10 +1101,23 @@
       const button = document.createElement("button");
       const entries = visibleEvents.filter(function (item) { return eventDateKey(item) === key; }).concat(visibleTasks.filter(function (item) { return item.deadline === key; }));
       const important = entries.some(function (item) { return taskPriority(item) === "high" && !item.completed; });
-      button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "") + (important ? " has-important" : "");
+      button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "");
       button.setAttribute("aria-pressed", String(key === selectedCalendarDate));
+      button.dataset.dropDate = key;
+      if (dayCompletion.has(key)) button.dataset.completion = dayCompletion.get(key);
       button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:entries.length}) + (important ? ". " + t("urgentDay") : ""));
-      button.innerHTML = "<span>" + day + "</span>" + (entries.length ? '<i class="calendar-dot" aria-hidden="true"></i>' : "") + (important ? '<span class="calendar-important" aria-hidden="true">!</span>' : "");
+      button.textContent = String(day);
+      if (entries.length) {
+        const dots = document.createElement("span");
+        dots.className = "calendar-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (const item of entries) {
+          const dot = document.createElement("i");
+          dot.className = taskPriority(item) === "high" ? "calendar-dot urgent" : "calendar-dot";
+          dots.appendChild(dot);
+        }
+        button.appendChild(dots);
+      }
       button.addEventListener("click", function () { selectedCalendarDate = key; renderCalendar(); });
       if (entries.length) button.appendChild(focusBadge(entries.map(item => (item.event_at ? "event-" : "homework-") + item.id).join(" ")));
       calendarGridEl.appendChild(button);
@@ -1092,11 +1125,183 @@
     calendarDayTitleEl.textContent = formatDate(selectedCalendarDate);
     const dayItems = visibleEvents.filter(function (item) { return eventDateKey(item) === selectedCalendarDate; });
     const dayTasks = visibleTasks.filter(function (item) { return item.deadline === selectedCalendarDate; });
-    eventListEl.replaceChildren();
+    for (const child of Array.from(eventListEl.children)) {
+      if (child !== dragSource) child.remove();
+    }
     eventEmptyEl.textContent = t(priorityFilter.value === "all" ? "noEvents" : "noFilteredTasks");
     eventEmptyEl.classList.toggle("hidden", dayItems.length + dayTasks.length > 0);
-    dayItems.forEach(function (item) { eventListEl.appendChild(renderCalendarEvent(item)); });
-    dayTasks.forEach(function (item) { eventListEl.appendChild(renderItem(item)); });
+    const orderKey = focusKey + ":calendar-order:" + selectedCalendarDate;
+    const savedOrder = JSON.parse(localStorage.getItem(orderKey) || "[]");
+    const rows = dayItems.map(item => ({ item, legacy: false })).concat(dayTasks.map(item => ({ item, legacy: true })));
+    const ranks = new Map(savedOrder.map((id, index) => [id, index]));
+    for (const row of rows) row.key = (row.legacy ? "homework-" : "event-") + row.item.id;
+    rows.sort((a, b) => (ranks.get(a.key) ?? rows.length + ranks.size) - (ranks.get(b.key) ?? rows.length + ranks.size));
+    for (const { item, legacy, key } of rows) {
+      if (key === dragSource?.dataset?.calendarTask) continue;
+      const li = legacy ? renderItem(item) : renderCalendarEvent(item);
+      li.dataset.calendarTask = key;
+      if (!item.completed) enableCalendarDrag(li, item, legacy);
+      eventListEl.appendChild(li);
+    }
+  }
+
+  let calendarPress = false;
+  function enableCalendarDrag(li, item, legacy) {
+    li.addEventListener("pointerdown", down => {
+      if (down.pointerType !== "touch" && down.isPrimary && down.button === 0) begin(down, down, false);
+    });
+    li.addEventListener("touchstart", down => {
+      if (down.touches.length === 1) begin(down, down.changedTouches[0], true);
+    }, { passive: true });
+    function begin(down, point, touch) {
+      if (calendarPress || down.target.closest("button,input,label,select,a")) return;
+      calendarPress = true;
+      const sourceDate = selectedCalendarDate;
+      const slot = document.createElement("li");
+      slot.className = "calendar-drag-slot";
+      slot.dataset.calendarTask = li.dataset.calendarTask;
+      slot.setAttribute("aria-hidden", "true");
+      const listeners = new AbortController();
+      const options = { signal: listeners.signal };
+      let ghost, targetDay, hoverSince, frame, lastFrame, offsetX, offsetY;
+      let x = point.clientX, y = point.clientY;
+      const hold = setTimeout(() => {
+        const rect = li.getBoundingClientRect();
+        offsetX = x - rect.left;
+        offsetY = y - rect.top;
+        ghost = li.cloneNode(true);
+        ghost.inert = true;
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.classList.add("calendar-drag-preview");
+        ghost.style.width = rect.width + "px";
+        ghost.style.transform = "translate3d(" + rect.left + "px," + rect.top + "px,0)";
+        document.body.appendChild(ghost);
+        slot.style.height = rect.height + "px";
+        li.before(slot);
+        li.classList.add("calendar-drag-source");
+        window.getSelection()?.removeAllRanges();
+        frame = requestAnimationFrame(track);
+      }, 400);
+      function openDay(day) {
+        selectedCalendarDate = day;
+        renderCalendar(li);
+        eventEmptyEl.classList.add("hidden");
+        eventListEl.appendChild(slot);
+      }
+      function locate(time) {
+        const hit = document.elementFromPoint(x, y);
+        const day = hit?.closest("[data-drop-date]");
+        if (targetDay !== day) {
+          targetDay?.classList.remove("calendar-drop-target");
+          hoverSince = time;
+        }
+        targetDay = day;
+        targetDay?.classList.add("calendar-drop-target");
+        if (day && day.dataset.dropDate !== selectedCalendarDate && time - hoverSince >= 350) {
+          openDay(day.dataset.dropDate);
+          return hit;
+        }
+        const row = hit?.closest("[data-calendar-task]");
+        if (row && row !== slot && row !== li && row.parentNode === eventListEl) {
+          const rect = row.getBoundingClientRect();
+          const before = y < rect.top + rect.height / 2 ? row : row.nextSibling;
+          if (before !== slot && before !== slot.nextSibling) {
+            const siblings = Array.from(eventListEl.children).filter(el => el !== slot && el !== li);
+            const tops = siblings.map(el => el.getBoundingClientRect().top);
+            for (const el of siblings) el.getAnimations().filter(a => a.id === "calendar-shift").forEach(a => a.cancel());
+            eventListEl.insertBefore(slot, before);
+            if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              siblings.forEach((el, i) => {
+                const shift = tops[i] - el.getBoundingClientRect().top;
+                if (shift) el.animate([{ transform: "translateY(" + shift + "px)" }, { transform: "translateY(0)" }],
+                  { id: "calendar-shift", duration: 230, easing: "cubic-bezier(.2,.8,.2,1)" });
+              });
+            }
+          }
+        }
+        return hit;
+      }
+      function track(time) {
+        if (!li.isConnected) { clean(); return; }
+        const edge = Math.min(140, window.innerHeight * .22);
+        const depth = y < edge ? (y - edge) / edge : Math.max(0, (y - window.innerHeight + edge) / edge);
+        const dt = Math.min(32, time - (lastFrame ?? time));
+        lastFrame = time;
+        if (depth) window.scrollBy(0, Math.sign(depth) * Math.ceil(Math.min(1, depth * depth) * dt * .9));
+        ghost.style.transform = "translate3d(" + (x - offsetX) + "px," + (y - offsetY) + "px,0)";
+        locate(time);
+        frame = requestAnimationFrame(track);
+      }
+      function clean() {
+        calendarPress = false;
+        clearTimeout(hold);
+        cancelAnimationFrame(frame);
+        listeners.abort();
+        ghost?.remove();
+        slot.remove();
+        targetDay?.classList.remove("calendar-drop-target");
+        li.classList.remove("calendar-drag-source");
+      }
+      function cancel() {
+        clean();
+        if (ghost && li.isConnected) { selectedCalendarDate = sourceDate; renderCalendar(); }
+      }
+      window.addEventListener("blur", cancel, options);
+      li.addEventListener("contextmenu", e => e.preventDefault(), options);
+      function contact(e) {
+        if (touch) return Array.from(e.changedTouches).find(t => t.identifier === point.identifier);
+        return e.pointerId === point.pointerId ? e : null;
+      }
+      document.addEventListener(touch ? "touchmove" : "pointermove", e => {
+        const current = contact(e);
+        if (!current) return;
+        if (ghost && e.cancelable) e.preventDefault();
+        x = current.clientX; y = current.clientY;
+        if (!ghost && Math.hypot(x - point.clientX, y - point.clientY) > 8) cancel();
+      }, { ...options, capture: true, passive: false });
+      document.addEventListener(touch ? "touchcancel" : "pointercancel", e => { if (contact(e)) cancel(); }, options);
+      document.addEventListener(touch ? "touchend" : "pointerup", async e => {
+        const current = contact(e);
+        if (!current) return;
+        if (!ghost || !li.isConnected) { clean(); return; }
+        if (touch && e.cancelable) e.preventDefault();
+        x = current.clientX; y = current.clientY;
+        const hit = locate(performance.now());
+        const date = targetDay?.dataset.dropDate || selectedCalendarDate;
+        if (!targetDay && !eventListEl.contains(hit)) { cancel(); return; }
+        if (date !== selectedCalendarDate) openDay(date);
+        const keys = Array.from(eventListEl.children).filter(row => row !== li).map(row => row.dataset.calendarTask);
+        slot.before(li);
+        clean();
+        try {
+          if (date !== sourceDate) {
+            await rescheduleTask(item, legacy, legacy ? date : date + item.event_at.slice(10, 16));
+          }
+          const orderKey = focusKey + ":calendar-order:" + date;
+          const visible = new Set(keys);
+          const all = calendarEvents.filter(task => eventDateKey(task) === date).map(task => "event-" + task.id)
+            .concat(homeworkItems.filter(task => task.deadline === date).map(task => "homework-" + task.id));
+          if (!all.includes(li.dataset.calendarTask)) all.push(li.dataset.calendarTask);
+          const merged = JSON.parse(localStorage.getItem(orderKey) || "[]").filter(key => all.includes(key));
+          // Keep hidden rows in their slots when a priority filter is active.
+          for (const key of all) if (!merged.includes(key)) merged.push(key);
+          let index = 0;
+          localStorage.setItem(orderKey, JSON.stringify(merged.map(key => visible.has(key) ? keys[index++] : key)));
+          if (date !== sourceDate) await loadHomework();
+          else renderCalendar();
+        } catch (err) {
+          selectedCalendarDate = sourceDate;
+          renderCalendar();
+          setStatus(t("eventError") + err.message);
+        }
+      }, { ...options, passive: false });
+    }
+  }
+
+  function rescheduleTask(item, legacy, value) {
+    const payload = legacy ? Object.assign({}, item, { deadline: value }) : { event_at: value };
+    const path = legacy ? "/api/homework/" + item.id : "/api/events/" + item.id + "/reschedule";
+    return apiFetch(path, { method: "PUT", body: JSON.stringify(payload) });
   }
 
   function eventDateKey(item) {
@@ -1151,9 +1356,7 @@
     actions.append(cancel, save); form.append(title, label, error, actions); dialog.appendChild(form); document.body.appendChild(dialog);
     form.addEventListener("submit", function (event) {
       event.preventDefault(); save.disabled = true;
-      const payload = legacy ? Object.assign({}, item, { deadline: input.value }) : { event_at: input.value };
-      const path = legacy ? "/api/homework/" + item.id : "/api/events/" + item.id + "/reschedule";
-      apiFetch(path, { method: "PUT", body: JSON.stringify(payload) }).then(function () {
+      rescheduleTask(item, legacy, input.value).then(function () {
         calendarMonth = input.value.slice(0, 7); selectedCalendarDate = input.value.slice(0, 10);
         dialog.close(); loadHomework();
       }).catch(function (err) { error.textContent = t("eventError") + err.message; save.disabled = false; });
@@ -1627,7 +1830,7 @@
   function renewWebSession() {
     if (!refreshInFlight) {
       refreshInFlight = fetch("/api/auth/refresh", {method:"POST", credentials:"same-origin"}).then(function (response) {
-        if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
+        if (!response.ok) throw new Error(t("sessionExpired"));
         return response.json();
       }).then(function (renewed) {
         localStorage.setItem("access_token", renewed.access_token);
@@ -1706,7 +1909,11 @@
     document.querySelectorAll("[data-i18n-placeholder]").forEach(function (element) {
       element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
     });
+    document.querySelectorAll("[data-i18n-title]").forEach(function (element) {
+      element.title = t(element.dataset.i18nTitle);
+    });
     languageSelectEl.value = language;
+    paintFocus();
     renderScheduleDays(false);
     addToggleEl.setAttribute("aria-label", t("addEvent"));
     updateMonthPickerLabel();
@@ -1743,4 +1950,6 @@
       tg.HapticFeedback.notificationOccurred(type === "notificationSuccess" ? "success" : "error");
     }
   }
+
+  applyLanguage();
 })();

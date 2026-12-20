@@ -180,10 +180,6 @@ body[data-theme="liquid"] .calendar-date.selected {
   color: #fff;
   box-shadow: 0 5px 14px rgba(var(--accent-rgb),.25), inset 0 1.5px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.12);
 }
-body[data-theme="liquid"] .calendar-dot { bottom: 5px; width: 4px; height: 4px; background: var(--olive); }
-body[data-theme="liquid"] .calendar-date.selected .calendar-dot { background: #fff; }
-body[data-theme="liquid"] .calendar-date.has-important { background: var(--red-soft); border-color: var(--red); color: var(--red); }
-body[data-theme="liquid"] .calendar-date.has-important.selected { background: linear-gradient(180deg, rgba(255,255,255,.24), transparent 28%), var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--red), 0 5px 14px rgba(var(--accent-rgb),.22), inset 0 1px 0 rgba(255,255,255,.6); }
 body[data-theme="liquid"] .calendar-controls select { background: var(--glass-input); border-radius: 14px; }
 body[data-theme="liquid"] .calendar-controls select:focus-visible { outline: 3px solid var(--olive); outline-offset: 3px; }
 body[data-theme="liquid"] .calendar-day-heading { margin-top: 22px; padding-top: 20px; }

@@ -17,8 +17,8 @@
   <header class="header">
     <h1 id="app-title" data-i18n="appTitle">Задания</h1>
     <div class="header-actions">
-      <button id="web-link" class="icon-button icon-button--ghost hidden" type="button" aria-label="Связать Telegram" title="Связать Telegram">🔗</button>
-      <button id="web-logout" class="icon-button icon-button--ghost hidden" type="button" aria-label="Выйти из аккаунта" title="Выйти">↪</button>
+      <button id="web-link" class="icon-button icon-button--ghost hidden" type="button" aria-label="Связать Telegram" title="Связать Telegram" data-i18n-title="linkTelegram" data-i18n-aria="linkTelegram">🔗</button>
+      <button id="web-logout" class="icon-button icon-button--ghost hidden" type="button" aria-label="Выйти из аккаунта" title="Выйти" data-i18n-title="signOut" data-i18n-aria="signOut">↪</button>
       <button id="settings-toggle" class="icon-button icon-button--ghost" type="button" aria-label="Настройки" data-i18n-aria="settingsAria">⚙</button>
       <button id="add-toggle" class="icon-button" type="button" aria-label="Добавить задание" data-i18n-aria="addTaskAria">+</button>
     </div>
@@ -147,9 +147,9 @@
   <div id="task-filters" class="task-filters hidden">
     <input id="note-filter" type="search" placeholder="Поиск по заметкам" data-i18n-placeholder="noteFilterPlaceholder">
   </div>
-  <section id="calendar" class="calendar-panel" aria-label="Календарь">
+  <section id="calendar" class="calendar-panel" aria-label="Календарь" data-i18n-aria="calendar">
     <div class="calendar-controls"><label for="priority-filter" data-i18n="priorityFilterAria">Фильтр по важности</label><select id="priority-filter"><option value="all" data-i18n="filterAllPriorities">Любая важность</option><option value="high" data-i18n="priorityHigh">Срочная</option><option value="medium" data-i18n="priorityMedium">Обычная</option><option value="low" data-i18n="priorityLow">Низкая</option></select></div>
-    <div class="month-filter"><button id="calendar-prev" class="month-arrow" type="button" aria-label="Предыдущий месяц">&#8249;</button><strong id="calendar-month" class="calendar-month"></strong><button id="calendar-next" class="month-arrow" type="button" aria-label="Следующий месяц">&#8250;</button></div>
+    <div class="month-filter"><button id="calendar-prev" class="month-arrow" type="button" aria-label="Предыдущий месяц" data-i18n-aria="previousMonth">&#8249;</button><strong id="calendar-month" class="calendar-month"></strong><button id="calendar-next" class="month-arrow" type="button" aria-label="Следующий месяц" data-i18n-aria="nextMonth">&#8250;</button></div>
     <div id="calendar-grid" class="calendar-grid"></div>
     <details id="permanent-schedules" class="permanent-schedules hidden"><summary data-i18n="permanentTasks">Постоянные задачи</summary><ul id="permanent-schedule-list" class="list"></ul></details>
     <div class="calendar-day-heading"><div><span class="calendar-kicker" data-i18n="eventsForDay">События дня</span><h2 id="calendar-day-title"></h2></div><button type="button" id="calendar-add-event" class="button primary" data-i18n="addEvent">+ Событие</button></div>
@@ -162,7 +162,7 @@
       <button id="month-prev" class="month-arrow" type="button" aria-label="Предыдущий месяц" data-i18n-aria="previousMonth">&#8249;</button>
       <label class="month-picker-control">
         <span class="visually-hidden" data-i18n="analyticsMonth">Месяц аналитики</span>
-        <span id="month-picker-label" class="month-picker-label" aria-hidden="true">Октябрь 2026</span>
+        <span id="month-picker-label" class="month-picker-label" aria-hidden="true"></span>
         <input id="month-picker" type="month" aria-label="Месяц аналитики" data-i18n-aria="analyticsMonth">
       </label>
       <button id="month-next" class="month-arrow" type="button" aria-label="Следующий месяц" data-i18n-aria="nextMonth">&#8250;</button>
@@ -192,7 +192,7 @@
     <section class="analytics-day-card">
       <header class="analytics-day-header">
         <h2 id="analytics-day-title"></h2>
-        <button id="analytics-day-close" class="icon-button icon-button--ghost" type="button" aria-label="Закрыть">×</button>
+        <button id="analytics-day-close" class="icon-button icon-button--ghost" type="button" aria-label="Закрыть" data-i18n-aria="closeDialog">×</button>
       </header>
       <ul id="analytics-day-list" class="list"></ul>
       <p id="analytics-day-empty" class="empty hidden"></p>
@@ -200,11 +200,11 @@
   </dialog>
   <dialog id="link-code-dialog" class="link-code-dialog" aria-labelledby="link-code-title">
     <section class="add-form">
-      <h2 id="link-code-title" class="form-title">Связать Telegram</h2>
-      <p>Скопируйте код и отправьте боту командой <strong>/link КОД</strong>. Код действует 10 минут.</p>
+      <h2 data-i18n="linkTelegram" id="link-code-title" class="form-title">Связать Telegram</h2>
+      <p data-i18n="linkInstructions">Скопируйте код и отправьте боту командой <strong>/link КОД</strong>. Код действует 10 минут.</p>
       <code id="link-code-value" class="link-code-value"></code>
-      <button id="copy-link-code" class="button primary" type="button">Скопировать код</button>
-      <button id="close-link-code" class="button secondary" type="button">Закрыть</button>
+      <button data-i18n="copyCode" id="copy-link-code" class="button primary" type="button">Скопировать код</button>
+      <button data-i18n="closeDialog" id="close-link-code" class="button secondary" type="button">Закрыть</button>
     </section>
   </dialog>
 </div>
