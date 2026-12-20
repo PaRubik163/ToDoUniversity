@@ -176,6 +176,11 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 	text := strings.TrimSpace(msg.Text)
 	switch {
 	case text == "/start":
+		if msg.Chat.Type == "private" {
+			if err := b.configureTelegram(ctx, "setChatMenuButton", map[string]any{"chat_id": msg.Chat.ID, "menu_button": map[string]string{"type": "commands"}}); err != nil {
+				log.Printf("set chat command menu: %v", err)
+			}
+		}
 		if _, err := b.db.ExecContext(ctx, `INSERT INTO user_settings (chat_id, language) VALUES ($1, $2) ON CONFLICT (chat_id) DO NOTHING`, msg.Chat.ID, normalizedLanguage(msg.From.LanguageCode)); err != nil {
 			log.Printf("save Telegram language: %v", err)
 		}
