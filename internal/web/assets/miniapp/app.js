@@ -1121,18 +1121,19 @@
       const key = calendarMonth + "-" + String(day).padStart(2, "0");
       const button = document.createElement("button");
       const entries = visibleEvents.filter(function (item) { return eventDateKey(item) === key; }).concat(visibleTasks.filter(function (item) { return item.deadline === key; }));
-      const important = entries.some(function (item) { return taskPriority(item) === "high" && !item.completed; });
+      const pendingEntries = entries.filter(item => !item.completed);
+      const important = pendingEntries.some(item => taskPriority(item) === "high");
       button.type = "button"; button.className = "calendar-date" + (key === selectedCalendarDate ? " selected" : "");
       button.setAttribute("aria-pressed", String(key === selectedCalendarDate));
       button.dataset.dropDate = key;
       if (dayCompletion.has(key)) button.dataset.completion = dayCompletion.get(key);
-      button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:entries.length}) + (important ? ". " + t("urgentDay") : ""));
+      button.setAttribute("aria-label", t("calendarDayTasks", {date:formatDate(key),count:pendingEntries.length}) + (important ? ". " + t("urgentDay") : ""));
       button.textContent = String(day);
-      if (entries.length) {
+      if (pendingEntries.length) {
         const dots = document.createElement("span");
         dots.className = "calendar-dots";
         dots.setAttribute("aria-hidden", "true");
-        for (const item of entries) {
+        for (const item of pendingEntries) {
           const dot = document.createElement("i");
           dot.className = taskPriority(item) === "high" ? "calendar-dot urgent" : "calendar-dot";
           dots.appendChild(dot);
