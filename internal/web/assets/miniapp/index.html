@@ -142,6 +142,7 @@
   <nav class="sections" aria-label="Разделы заданий" data-i18n-aria="sectionsAria">
     <button class="section-button active" type="button" data-section="calendar" data-i18n="calendar">Календарь</button>
     <button class="section-button" type="button" data-section="analytics" data-i18n="analytics">Аналитика</button>
+    <button class="section-button" type="button" data-section="assistant" data-i18n="assistant">ИИ-ассистент</button>
   </nav>
 
   <div id="task-filters" class="task-filters hidden">
@@ -185,6 +186,7 @@
     </section>
   </section>
 
+  <section id="assistant" class="hidden" aria-live="polite"></section>
   <ul id="list" class="list hidden"></ul>
 
   <p id="empty-state" class="empty hidden"></p>
@@ -209,6 +211,7 @@
   </dialog>
 </div>
 
+<script src="assistant.js"></script>
 <script src="app.js"></script>
 <script src="liquid-glass.js"></script>
 </body>

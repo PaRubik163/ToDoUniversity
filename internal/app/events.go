@@ -140,7 +140,7 @@ func (b *Bot) saveEventChanges(w http.ResponseWriter, r *http.Request, userID, i
 	if req.Priority == nil {
 		priority = oldPriority
 	}
-	if _, err := tx.ExecContext(r.Context(), `UPDATE calendar_events SET all_day=all_day AND (event_at AT TIME ZONE $7)::time=($4::timestamptz AT TIME ZONE $7)::time,title=$3,event_at=$4,reminder_at=$5,priority=$6 WHERE id=$1 AND chat_id=$2`, id, userID, req.Title, at, reminderAt, priority, b.config.Timezone.String()); err != nil {
+	if _, err := tx.ExecContext(r.Context(), `UPDATE calendar_events SET all_day=all_day AND (event_at AT TIME ZONE $7)::time=($4::timestamptz AT TIME ZONE $7)::time,title=$3,event_at=$4,reminder_at=$5,priority=$6 WHERE id=$1 AND chat_id=$2`, id, userID, req.Title, at, reminderAt, priority, sqlTimezone(b.config.Timezone)); err != nil {
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return err
 	}
@@ -157,6 +157,15 @@ func (b *Bot) saveEventChanges(w http.ResponseWriter, r *http.Request, userID, i
 	}
 	writeJSON(w, calendarEvent{ID: id, Title: req.Title, Priority: priority, EventAt: at.Format(time.RFC3339), ReminderAt: formatEventReminder(reminderAt, b.config.Timezone)})
 	return nil
+}
+
+func sqlTimezone(loc *time.Location) string {
+	if _, err := time.LoadLocation(loc.String()); err == nil {
+		return loc.String()
+	}
+	// PostgreSQL interprets numeric zone strings with POSIX signs.
+	_, offset := time.Now().In(loc).Zone()
+	return time.Now().In(time.FixedZone("", -offset)).Format("-07:00")
 }
 
 func parseEventReminder(value string, timezone *time.Location) (*time.Time, error) {
@@ -207,7 +216,7 @@ func (b *Bot) handleEventItem(w http.ResponseWriter, r *http.Request, userID int
 		defer tx.Rollback()
 		result, err := tx.ExecContext(r.Context(), `UPDATE calendar_events
 			SET all_day=all_day AND (event_at AT TIME ZONE $4)::time=($3::timestamptz AT TIME ZONE $4)::time, reminder_at=reminder_at+($3::timestamptz-event_at), event_at=$3
-			WHERE id=$1 AND chat_id=$2 AND NOT is_completed`, id, userID, at, b.config.Timezone.String())
+			WHERE id=$1 AND chat_id=$2 AND NOT is_completed`, id, userID, at, sqlTimezone(b.config.Timezone))
 		if err != nil {
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return

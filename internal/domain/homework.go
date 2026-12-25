@@ -25,5 +25,5 @@ type Homework struct {
 func CalendarDays(from, to time.Time, tz *time.Location) int {
 	a := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, tz)
 	b := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, tz)
-	return int(b.Sub(a).Hours() / 24)
+	return int(time.Date(b.Year(), b.Month(), b.Day(), 0, 0, 0, 0, time.UTC).Sub(time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, time.UTC)).Hours() / 24)
 }

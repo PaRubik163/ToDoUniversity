@@ -8,15 +8,23 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"homework-reminder-bot/internal/domain"
 	"homework-reminder-bot/internal/repository"
 )
 
-type HomeworkRepository struct{ db *sql.DB }
+type HomeworkRepository struct {
+	db       *sql.DB
+	location *time.Location
+}
 
-func NewHomeworkRepository(db *sql.DB) *HomeworkRepository {
-	return &HomeworkRepository{db: db}
+func NewHomeworkRepository(db *sql.DB, locations ...*time.Location) *HomeworkRepository {
+	loc := time.UTC
+	if len(locations) > 0 && locations[0] != nil {
+		loc = locations[0]
+	}
+	return &HomeworkRepository{db: db, location: loc}
 }
 
 func (r *HomeworkRepository) List(ctx context.Context, userID int64) ([]domain.Homework, error) {
@@ -104,6 +112,14 @@ func (r *HomeworkRepository) SetCompleted(ctx context.Context, userID, id int64,
 		return fmt.Errorf("begin homework status update: %w", err)
 	}
 	defer tx.Rollback()
+	if err := SetHomeworkCompleted(ctx, tx, userID, id, completed, r.location); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SetHomeworkCompleted also creates the next occurrence in the caller's transaction.
+func SetHomeworkCompleted(ctx context.Context, tx *sql.Tx, userID, id int64, completed bool, loc *time.Location) error {
 	result, err := tx.ExecContext(ctx, `
 		INSERT INTO homework_status (homework_id, is_completed, completed_at, completed_deadline)
 		SELECT id, $1, CASE WHEN $1 THEN now() ELSE NULL END, CASE WHEN $1 THEN deadline ELSE NULL END
@@ -121,21 +137,23 @@ func (r *HomeworkRepository) SetCompleted(ctx context.Context, userID, id int64,
 	if completed {
 		_, err = tx.ExecContext(ctx, `INSERT INTO homework (chat_id, subject, title, priority, note, deadline, reminder_days, position, recurrence, recurrence_days, recurrence_source_id)
 			SELECT h.chat_id, h.subject, h.title, h.priority, h.note,
-				h.deadline + CASE
+				((h.deadline AT TIME ZONE $3) + CASE
 					WHEN h.recurrence = 'daily' THEN interval '1 day'
-					WHEN h.recurrence = 'weekly' THEN interval '1 week'
 					WHEN h.recurrence = 'monthly' THEN interval '1 month'
-					WHEN h.recurrence = 'weekly' AND cardinality(h.recurrence_days) > 0 THEN make_interval(days => (SELECT MIN(CASE WHEN ((day % 7 - EXTRACT(DOW FROM h.deadline)::int + 7) % 7) = 0 THEN 7 ELSE ((day % 7 - EXTRACT(DOW FROM h.deadline)::int + 7) % 7) END) FROM unnest(h.recurrence_days) AS days(day)))
-				END,
+					WHEN h.recurrence = 'weekly' AND cardinality(h.recurrence_days) > 0 THEN
+						make_interval(days => (SELECT MIN(1+(day-EXTRACT(ISODOW FROM h.deadline AT TIME ZONE $3)::int+6)%7)
+							FROM unnest(h.recurrence_days) AS days(day)))
+					WHEN h.recurrence = 'weekly' THEN interval '1 week'
+				END) AT TIME ZONE $3,
 				h.reminder_days, (SELECT COALESCE(MAX(position)+1,0) FROM homework WHERE chat_id=h.chat_id), h.recurrence, h.recurrence_days, h.id
 			FROM homework h JOIN homework_status s ON s.homework_id=h.id
 			WHERE h.id=$1 AND h.chat_id=$2 AND s.is_completed=TRUE AND h.recurrence <> ''
-			ON CONFLICT (recurrence_source_id) WHERE recurrence_source_id IS NOT NULL DO NOTHING`, id, userID)
+			ON CONFLICT (recurrence_source_id) WHERE recurrence_source_id IS NOT NULL DO NOTHING`, id, userID, loc.String())
 		if err != nil {
 			return fmt.Errorf("create next recurring homework: %w", err)
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (r *HomeworkRepository) Move(ctx context.Context, userID, id int64, direction int) error {

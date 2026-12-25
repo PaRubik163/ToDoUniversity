@@ -100,6 +100,32 @@ func (r *AuthRepository) LinkTelegramAccount(ctx context.Context, hash []byte, t
 	if alreadyLinked {
 		return errors.New("Telegram account is already linked")
 	}
+	for _, owner := range []int64{accountID, telegramID} {
+		if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", owner); err != nil {
+			return err
+		}
+	}
+	// Keep Telegram settings on conflict. A second running timer is paused,
+	// preserving elapsed time when the two accounts are merged.
+	for _, query := range []string{
+		`UPDATE assistant_sessions SET stopped=clock_timestamp() WHERE chat_id=$2 AND stopped IS NULL AND EXISTS(SELECT 1 FROM assistant_sessions WHERE chat_id=$1 AND stopped IS NULL)`,
+		`UPDATE assistant_dependencies SET chat_id=$1 WHERE chat_id=$2`,
+		`INSERT INTO assistant_settings(chat_id,preferences,enabled,next_review) SELECT $1,preferences,enabled,now() FROM assistant_settings WHERE chat_id=$2
+		 ON CONFLICT(chat_id) DO UPDATE SET preferences=excluded.preferences,enabled=excluded.enabled,next_review=now() WHERE assistant_settings.preferences='{}'`,
+		`INSERT INTO assistant_memory SELECT $1,name,value,confirmed,observations,confidence,hidden FROM assistant_memory WHERE chat_id=$2 ON CONFLICT DO NOTHING`,
+		`INSERT INTO assistant_requests SELECT $1,request_key,payload FROM assistant_requests WHERE chat_id=$2 ON CONFLICT DO NOTHING`,
+		`INSERT INTO assistant_usage SELECT day,$1,requests,tokens,reported FROM assistant_usage WHERE chat_id=$2
+		 ON CONFLICT(day,chat_id) DO UPDATE SET requests=assistant_usage.requests+excluded.requests,tokens=assistant_usage.tokens+excluded.tokens,reported=assistant_usage.reported+excluded.reported`,
+		`DELETE FROM assistant_settings WHERE chat_id=$2 AND $1<>$2`,
+		`DELETE FROM assistant_memory WHERE chat_id=$2 AND $1<>$2`,
+		`DELETE FROM assistant_requests WHERE chat_id=$2 AND $1<>$2`,
+		`DELETE FROM assistant_usage WHERE chat_id=$2 AND $1<>$2`,
+		`DELETE FROM assistant_jobs WHERE chat_id=$2 AND $1<>$2`,
+	} {
+		if _, err = tx.ExecContext(ctx, query, telegramID, accountID); err != nil {
+			return err
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM user_settings WHERE chat_id=$1`, accountID); err != nil {
 		return err
 	}

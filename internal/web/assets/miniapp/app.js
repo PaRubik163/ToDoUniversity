@@ -267,6 +267,11 @@
   const statusEl = document.getElementById("status");
   const sectionButtons = Array.from(document.querySelectorAll(".section-button"));
   const analyticsEl = document.getElementById("analytics");
+  const assistantEl = document.getElementById("assistant");
+  translations.ru.assistant = "ИИ-ассистент";
+  translations.en.assistant = "AI assistant";
+  for (const locale of ["zh","es","ar","hy"]) translations[locale].assistant = translations.en.assistant;
+  const showAssistant = createAssistant(assistantEl, apiFetch, setStatus, () => language, loadHomework);
   const calendarEl = document.getElementById("calendar");
   const calendarGridEl = document.getElementById("calendar-grid");
   const calendarMonthEl = document.getElementById("calendar-month");
@@ -1039,13 +1044,20 @@
   }
 
   function renderCurrentSection() {
+    const assistantMode = currentSection === "assistant";
+    assistantEl.classList.toggle("hidden", !assistantMode);
     const analyticsMode = currentSection === "analytics";
     const calendarMode = currentSection === "calendar";
     addToggleEl.setAttribute("aria-label", t("addEvent"));
     analyticsEl.classList.toggle("hidden", !analyticsMode);
     calendarEl.classList.toggle("hidden", !calendarMode);
-    listEl.classList.toggle("hidden", analyticsMode || calendarMode);
-    document.getElementById("task-filters").classList.toggle("hidden", analyticsMode || calendarMode);
+    listEl.classList.toggle("hidden", analyticsMode || calendarMode || assistantMode);
+    document.getElementById("task-filters").classList.toggle("hidden", analyticsMode || calendarMode || assistantMode);
+    if (assistantMode) {
+      emptyEl.classList.add("hidden");
+      showAssistant();
+      return;
+    }
     if (analyticsMode) {
       emptyEl.classList.add("hidden");
       return;

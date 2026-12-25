@@ -63,7 +63,7 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/auth/refresh", authHandler.refresh)
 	mux.HandleFunc("/api/auth/logout", authHandler.logout)
 	mux.HandleFunc("/api/auth/link-code", authHandler.linkCode)
-	homeworkRepository := postgres.NewHomeworkRepository(b.db)
+	homeworkRepository := postgres.NewHomeworkRepository(b.db, b.config.Timezone)
 	homeworkService := service.NewHomeworkService(homeworkRepository, b.config.Timezone)
 	homeworkHandler := handler.NewHomeworkHandler(homeworkService, b.config.Timezone)
 	mux.HandleFunc("/api/homework", b.withAuth(homeworkHandler.Collection, userService, authService))
@@ -76,6 +76,8 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/settings", b.withAuth(b.handleSettings, userService, authService))
 	mux.HandleFunc("/api/analytics", b.withAuth(b.handleAnalytics, userService, authService))
 	mux.HandleFunc("/api/analytics/day", b.withAuth(b.handleAnalyticsDay, userService, authService))
+	mux.HandleFunc("/api/assistant", b.withAuth(b.handleAssistant, userService, authService))
+	mux.HandleFunc("/api/assistant/", b.withAuth(b.handleAssistant, userService, authService))
 
 	server := &http.Server{
 		Addr:              addr,
@@ -724,7 +726,7 @@ func (b *Bot) sendKeyboard(ctx context.Context, chatID int64, text, markup strin
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := b.client.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("Telegram keyboard delivery failed")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
