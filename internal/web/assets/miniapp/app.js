@@ -303,7 +303,6 @@
   const permanentScheduleList = document.getElementById("permanent-schedule-list");
   const weekRangeEl = document.getElementById("week-range");
   const statCompletedEl = document.getElementById("stat-completed");
-  const statMonthCompletedEl = document.getElementById("stat-month-completed");
   const statOnTimeEl = document.getElementById("stat-on-time");
   const statUncompletedEl = document.getElementById("stat-uncompleted");
   const statOverdueEl = document.getElementById("stat-overdue");
@@ -1557,7 +1556,6 @@
   function renderAnalytics(data) {
     analyticsData = data;
     statCompletedEl.textContent = data.completed_this_week || 0;
-    statMonthCompletedEl.textContent = data.completed_this_month || 0;
     const done = data.completed_this_month || 0;
     const target = data.previous_month_total || 0;
     const progress = target ? Math.min(done / target, 1) : 0;
