@@ -442,6 +442,7 @@ func (b *Bot) reminderLoop(ctx context.Context) {
 			b.generateDueScheduleEvents(ctx, local)
 			b.sendDueReminders(ctx, local.Hour(), local.Minute())
 			b.sendDueEventReminders(ctx, local)
+			b.sendStudySuggestions(ctx, local)
 			b.sendDueReports(ctx, local)
 			timer.Reset(time.Minute)
 		}

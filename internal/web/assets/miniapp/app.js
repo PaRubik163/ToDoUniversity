@@ -267,6 +267,19 @@
   const statusEl = document.getElementById("status");
   const sectionButtons = Array.from(document.querySelectorAll(".section-button"));
   const analyticsEl = document.getElementById("analytics");
+  const monthProgressEl = document.getElementById("month-progress");
+  const monthProgressCountEl = document.getElementById("month-progress-count");
+  const analyticsLabels = {
+    ru: { monthProgress: "К прошлому месяцу", emptyMetric: "В этом списке нет заданий." },
+    en: { monthProgress: "Vs. last month", emptyMetric: "No tasks in this list." },
+    zh: { monthProgress: "与上月相比", emptyMetric: "此列表中没有任务。" },
+    es: { monthProgress: "Frente al mes anterior", emptyMetric: "No hay tareas en esta lista." },
+    ar: { monthProgress: "مقارنة بالشهر السابق", emptyMetric: "لا توجد مهام في هذه القائمة." },
+    hy: { monthProgress: "Նախորդ ամսվա համեմատ", emptyMetric: "Այս ցանկում առաջադրանքներ չկան։" }
+  };
+  Object.keys(analyticsLabels).forEach(function (locale) {
+    Object.assign(translations[locale], analyticsLabels[locale]);
+  });
   const calendarEl = document.getElementById("calendar");
   const calendarGridEl = document.getElementById("calendar-grid");
   const calendarMonthEl = document.getElementById("calendar-month");
@@ -306,6 +319,16 @@
   const analyticsDayListEl = document.getElementById("analytics-day-list");
   const analyticsDayEmptyEl = document.getElementById("analytics-day-empty");
   document.getElementById("analytics-day-close").addEventListener("click", function () { analyticsDayDialogEl.close(); });
+  let analyticsListRequest = 0;
+  analyticsEl.querySelectorAll("[data-metric]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (!analyticsData) return;
+      const metric = button.dataset.metric;
+      const title = metric === "month" ? formatMonth(analyticsData.month) : t(button.querySelector("[data-i18n]").dataset.i18n);
+      const path = "/api/analytics/items?metric=" + metric + "&month=" + encodeURIComponent(analyticsData.month);
+      loadAnalyticsList(path, title);
+    });
+  });
   analyticsDayDialogEl.addEventListener("click", function (event) { if (event.target === analyticsDayDialogEl) analyticsDayDialogEl.close(); });
 
   const formEl = document.getElementById("add-form");
@@ -613,6 +636,7 @@
       sectionButtons.forEach(function (item) { item.classList.toggle("active", item === button); });
       if (currentSection !== "calendar") { eventFormEl.classList.add("hidden"); formEl.classList.add("hidden"); settingsFormEl.classList.add("hidden"); }
       renderCurrentSection();
+      if (currentSection === "analytics") loadAnalytics();
     });
   });
 
@@ -1535,6 +1559,12 @@
     analyticsData = data;
     statCompletedEl.textContent = data.completed_this_week || 0;
     statMonthCompletedEl.textContent = data.completed_this_month || 0;
+    const done = data.completed_this_month || 0;
+    const target = data.previous_month_total || 0;
+    const progress = target ? Math.min(done / target, 1) : 0;
+    monthProgressCountEl.textContent = target ? done + "/" + target : done + "/—";
+    monthProgressEl.style.setProperty("--progress", (progress * 100) + "%");
+    monthProgressEl.dataset.level = progress >= 1 ? "done" : progress >= .5 ? "half" : "low";
     statOnTimeEl.textContent = data.completed_on_time || 0;
     statUncompletedEl.textContent = data.uncompleted || 0;
     statOverdueEl.textContent = data.overdue || 0;
@@ -1547,7 +1577,6 @@
     monthChartTitleEl.textContent = t("monthGraphTitle", { month: formatMonth(data.month) });
     renderLineChart(weekChartEl, data.week_days || [], true);
     renderLineChart(monthChartEl, data.month_days || [], false);
-    if (analyticsDayDialogEl.open) analyticsDayDialogEl.close();
   }
 
   function fetchAnalytics() {
@@ -1676,29 +1705,49 @@
   }
 
   function loadAnalyticsDay(date) {
-    apiFetch("/api/analytics/day?date=" + encodeURIComponent(date)).then(function (items) {
-      analyticsDayTitleEl.textContent = t("dayTasksTitle", { date: formatDate(date) });
-      analyticsDayListEl.replaceChildren();
+    loadAnalyticsList("/api/analytics/day?date=" + encodeURIComponent(date), t("dayTasksTitle", { date: formatDate(date) }));
+  }
+
+  function loadAnalyticsList(path, heading) {
+    const request = ++analyticsListRequest;
+    analyticsDayTitleEl.textContent = heading;
+    analyticsDayListEl.replaceChildren();
+    analyticsDayEmptyEl.textContent = t("loading");
+    analyticsDayEmptyEl.classList.remove("hidden");
+    if (!analyticsDayDialogEl.open) analyticsDayDialogEl.showModal();
+    analyticsDayDialogEl.scrollTop = 0;
+    apiFetch(path).then(function (items) {
+      if (request !== analyticsListRequest || !analyticsDayDialogEl.open) return;
+      analyticsDayTitleEl.textContent = heading + " · " + items.length;
       analyticsDayEmptyEl.classList.toggle("hidden", items.length > 0);
-      analyticsDayEmptyEl.textContent = t("noDayTasks");
+      analyticsDayEmptyEl.textContent = t(path.includes("/day?") ? "noDayTasks" : "emptyMetric");
       items.forEach(function (item) {
         const li = document.createElement("li"); li.className = "item";
         const body = document.createElement("div"); body.className = "item-body";
         const title = document.createElement("p"); title.className = "item-title"; title.textContent = item.title;
         const meta = document.createElement("p"); meta.className = "item-completed";
-        meta.textContent = t(item.kind === "event" ? "completedEvent" : "completedTask") + " · " + new Date(item.completed_at).toLocaleTimeString(languageLocale(), { hour: "2-digit", minute: "2-digit" });
+        meta.textContent = item.completed_at
+          ? t(item.kind === "event" ? "completedEvent" : "completedTask") + " · " + formatDate(item.completed_at.slice(0, 10)) + " " + item.completed_at.slice(11, 16)
+          : t("deadline") + " · " + formatDate(item.deadline);
         body.append(title, meta);
         if (item.subject) { const subject = document.createElement("p"); subject.className = "item-subject"; subject.textContent = item.subject; body.insertBefore(subject, title); }
+        li.appendChild(body);
+        analyticsDayListEl.appendChild(li);
+        if (!item.completed_at) return;
         const actions = document.createElement("div"); actions.className = "item-actions";
         const undo = document.createElement("button"); undo.type = "button"; undo.className = "icon-action complete-button is-completed"; undo.textContent = "↶"; undo.setAttribute("aria-label", t("restoreTask"));
         undo.addEventListener("click", function () {
           const url = item.kind === "event" ? "/api/events/" + item.id + "/status" : "/api/homework/" + item.id + "/status";
-          apiFetch(url, { method: "PUT", body: JSON.stringify({ completed: false }) }).then(function () { loadHomework(); return loadAnalytics(); }).then(function () { loadAnalyticsDay(date); }).catch(function (err) { setStatus(t("statusError") + err.message); });
+          undo.disabled = true;
+          apiFetch(url, { method: "PUT", body: JSON.stringify({ completed: false }) }).then(loadHomework).then(function () {
+            if (request === analyticsListRequest && analyticsDayDialogEl.open) loadAnalyticsList(path, heading);
+          }).catch(function (err) { undo.disabled = false; setStatus(t("statusError") + err.message); });
         });
-        actions.appendChild(undo); li.append(body, actions); analyticsDayListEl.appendChild(li);
+        actions.appendChild(undo); li.appendChild(actions);
       });
-      if (!analyticsDayDialogEl.open) analyticsDayDialogEl.showModal();
-    }).catch(function (err) { setStatus(t("loadAnalyticsError") + err.message); });
+    }).catch(function (err) {
+      if (request === analyticsListRequest) analyticsDayEmptyEl.textContent = t("loadAnalyticsError") + err.message;
+    });
   }
 
   function renderItem(item) {

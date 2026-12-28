@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,35 +20,41 @@ import (
 
 // Set TEST_DATABASE_URL to run against PostgreSQL. All objects live in a unique
 // temporary schema; this never migrates or modifies the connection's public schema.
-func TestCalendarSchedulePostgresLifecycle(t *testing.T) {
+func testPostgres(t *testing.T) (context.Context, *sql.DB) {
+	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
+	t.Cleanup(cancel)
 	pgConfig, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	admin := stdlib.OpenDB(*pgConfig)
-	defer admin.Close()
-	schema := fmt.Sprintf("calendar_schedule_test_%d", time.Now().UnixNano())
+	t.Cleanup(func() { admin.Close() })
+	schema := fmt.Sprintf("app_test_%d", time.Now().UnixNano())
 	if _, err := admin.ExecContext(ctx, `CREATE SCHEMA `+schema); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := admin.ExecContext(context.Background(), `DROP SCHEMA `+schema+` CASCADE`); err != nil {
 			t.Errorf("clean temporary schema: %v", err)
 		}
-	}()
+	})
 	pgConfig.RuntimeParams["search_path"] = schema
 	db := stdlib.OpenDB(*pgConfig)
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	if err := database.Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	loc := time.FixedZone("Moscow", 3*3600)
+	return ctx, db
+}
+
+func TestCalendarSchedulePostgresLifecycle(t *testing.T) {
+	ctx, db := testPostgres(t)
+	loc := time.FixedZone("Europe/Moscow", 3*3600)
 	now := time.Now().In(loc)
 	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
 	b := &Bot{db: db, config: config.Config{Timezone: loc}}
