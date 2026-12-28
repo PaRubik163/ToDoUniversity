@@ -76,6 +76,7 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/settings", b.withAuth(b.handleSettings, userService, authService))
 	mux.HandleFunc("/api/analytics", b.withAuth(b.handleAnalytics, userService, authService))
 	mux.HandleFunc("/api/analytics/day", b.withAuth(b.handleAnalyticsDay, userService, authService))
+	mux.HandleFunc("/api/analytics/items", b.withAuth(b.handleAnalyticsItems, userService, authService))
 
 	server := &http.Server{
 		Addr:              addr,
@@ -224,6 +225,7 @@ func validateInitData(initData, botToken string) (int64, error) {
 type apiAnalytics struct {
 	CompletedThisWeek  int                  `json:"completed_this_week"`
 	CompletedThisMonth int                  `json:"completed_this_month"`
+	PreviousMonthTotal int                  `json:"previous_month_total"`
 	CompletedOnTime    int                  `json:"completed_on_time"`
 	Uncompleted        int                  `json:"uncompleted"`
 	Overdue            int                  `json:"overdue"`
@@ -257,103 +259,90 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 		monthStart = time.Date(parsedMonth.Year(), parsedMonth.Month(), 1, 0, 0, 0, 0, b.config.Timezone)
 	}
 	monthEnd := monthStart.AddDate(0, 1, 0)
-	daysSinceMonday := (int(now.Weekday()) + 6) % 7
-	weekStart := time.Date(now.Year(), now.Month(), now.Day()-daysSinceMonday, 0, 0, 0, 0, b.config.Timezone)
-	weekEnd := weekStart.AddDate(0, 0, 7)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, b.config.Timezone)
+	weekStart := analyticsWeekStart(today)
+	weekEnd := weekStart.AddDate(0, 0, 7)
 	var result apiAnalytics
 	result.WeekStart = weekStart.Format("2006-01-02")
 	result.WeekEnd = weekEnd.AddDate(0, 0, -1).Format("2006-01-02")
 	result.Month = monthStart.Format("2006-01")
 	result.CurrentMonth = now.Format("2006-01")
-	err := b.db.QueryRowContext(r.Context(), `
-		SELECT
-			COUNT(*) FILTER (WHERE completed = FALSE),
-			COUNT(*) FILTER (WHERE completed = FALSE AND overdue)
-		FROM (
-			SELECT COALESCE(s.is_completed, FALSE) AS completed, h.deadline < $2 AS overdue FROM homework h LEFT JOIN homework_status s ON s.homework_id = h.id WHERE h.chat_id = $1
-			UNION ALL
-			SELECT is_completed, event_at < $3 FROM calendar_events WHERE chat_id = $1
-		) all_tasks`, userID, today, now).Scan(
-		&result.Uncompleted, &result.Overdue)
+	rows, err := b.db.QueryContext(r.Context(), analyticsRecords+`
+		SELECT (completed_at AT TIME ZONE $2)::date,
+			COUNT(*) FILTER (WHERE completed), COUNT(*) FILTER (WHERE on_time),
+			COUNT(*) FILTER (WHERE NOT completed), COUNT(*) FILTER (WHERE overdue)
+		FROM records GROUP BY 1`, userID, b.config.Timezone.String(), today)
 	if err != nil {
 		log.Printf("get analytics: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	if err := b.db.QueryRowContext(r.Context(), `
-		SELECT COUNT(*)
-		FROM (
-			SELECT s.completed_at FROM homework h JOIN homework_status s ON s.homework_id = h.id
-			WHERE h.chat_id = $1 AND s.is_completed = TRUE AND s.completed_at IS NOT NULL
-			  AND (s.completed_at AT TIME ZONE $2)::date <= (COALESCE(s.completed_deadline,h.deadline) AT TIME ZONE $2)::date
-			UNION ALL
-			SELECT completed_at FROM calendar_events WHERE chat_id=$1 AND is_completed=TRUE
-			  AND completed_at <= COALESCE(completed_deadline,event_at)
-		) on_time_completions`,
-		userID, b.config.Timezone.String()).Scan(&result.CompletedOnTime); err != nil {
-		log.Printf("get on-time completion count: %v", err)
+	defer rows.Close()
+	counts := make(map[string]int)
+	previousStart := monthStart.AddDate(0, -1, 0).Format("2006-01-02")
+	currentStart := monthStart.Format("2006-01-02")
+	for rows.Next() {
+		var date sql.NullTime
+		var done, onTime, unfinished, overdue int
+		if err := rows.Scan(&date, &done, &onTime, &unfinished, &overdue); err != nil {
+			log.Printf("scan analytics: %v", err)
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
+		result.CompletedOnTime += onTime
+		result.Uncompleted += unfinished
+		result.Overdue += overdue
+		if date.Valid {
+			key := date.Time.Format("2006-01-02")
+			counts[key] = done
+			if key >= previousStart && key < currentStart {
+				result.PreviousMonthTotal += done
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("read analytics: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	weekCounts, err := b.completionCounts(r.Context(), userID, weekStart, weekEnd)
-	if err != nil {
-		log.Printf("get weekly completion counts: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	monthCounts, err := b.completionCounts(r.Context(), userID, monthStart, monthEnd)
-	if err != nil {
-		log.Printf("get monthly completion counts: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	result.WeekDays = make([]apiDailyCompletion, 0, 7)
-	for date := weekStart; date.Before(weekEnd); date = date.AddDate(0, 0, 1) {
-		key := date.Format("2006-01-02")
-		count := weekCounts[key]
-		result.WeekDays = append(result.WeekDays, apiDailyCompletion{Date: key, Count: count})
-		result.CompletedThisWeek += count
-	}
-	monthDays := monthEnd.Day()
-	result.MonthDays = make([]apiDailyCompletion, 0, monthDays)
-	for date := monthStart; date.Before(monthEnd); date = date.AddDate(0, 0, 1) {
-		key := date.Format("2006-01-02")
-		count := monthCounts[key]
-		result.MonthDays = append(result.MonthDays, apiDailyCompletion{Date: key, Count: count})
-		result.CompletedThisMonth += count
-	}
+	result.WeekDays, result.CompletedThisWeek = dailyCompletions(weekStart, weekEnd, counts)
+	result.MonthDays, result.CompletedThisMonth = dailyCompletions(monthStart, monthEnd, counts)
 	writeJSON(w, result)
 }
 
-func (b *Bot) completionCounts(ctx context.Context, userID int64, from, to time.Time) (map[string]int, error) {
-	rows, err := b.db.QueryContext(ctx, `
-		SELECT TO_CHAR((completed_at AT TIME ZONE $4)::date, 'YYYY-MM-DD'), COUNT(*)
-		FROM (
-			SELECT s.completed_at FROM homework_status s JOIN homework h ON h.id = s.homework_id WHERE h.chat_id = $1 AND s.is_completed = TRUE
-			UNION ALL
-			SELECT completed_at FROM calendar_events WHERE chat_id = $1 AND is_completed = TRUE
-		) completed_items
-		WHERE completed_at >= $2 AND completed_at < $3
-		GROUP BY 1`, userID, from, to, b.config.Timezone.String())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	counts := make(map[string]int)
-	for rows.Next() {
-		var date string
-		var count int
-		if err := rows.Scan(&date, &count); err != nil {
-			return nil, err
-		}
-		counts[date] = count
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return counts, nil
+func analyticsWeekStart(today time.Time) time.Time {
+	daysSinceMonday := (int(today.Weekday()) + 6) % 7
+	return today.AddDate(0, 0, -daysSinceMonday)
 }
+
+func dailyCompletions(start, end time.Time, counts map[string]int) ([]apiDailyCompletion, int) {
+	var days []apiDailyCompletion
+	total := 0
+	for day := start; day.Before(end); day = day.AddDate(0, 0, 1) {
+		key := day.Format("2006-01-02")
+		days = append(days, apiDailyCompletion{Date: key, Count: counts[key]})
+		total += counts[key]
+	}
+	return days, total
+}
+
+// Open tasks follow the To Do tabs. Calendar events contribute only when
+// completed, using their exact due time instead of the end of the day.
+const analyticsRecords = `
+	WITH records AS (
+		SELECT h.id, 'task' AS kind, h.subject, h.title, h.deadline,
+			COALESCE(s.is_completed, FALSE) AS completed,
+			CASE WHEN s.is_completed THEN s.completed_at END AS completed_at,
+			s.is_completed AND (s.completed_at AT TIME ZONE $2)::date <=
+				(COALESCE(s.completed_deadline, h.deadline) AT TIME ZONE $2)::date AS on_time,
+			NOT COALESCE(s.is_completed, FALSE) AND h.deadline < $3 AS overdue
+		FROM homework h LEFT JOIN homework_status s ON s.homework_id=h.id
+		WHERE h.chat_id=$1
+		UNION ALL
+		SELECT id, 'event', '', title, event_at, TRUE, completed_at,
+			completed_at <= COALESCE(completed_deadline, event_at), FALSE
+		FROM calendar_events WHERE chat_id=$1 AND is_completed
+	)`
 
 type apiCompletedItem struct {
 	ID          int64  `json:"id"`
@@ -361,77 +350,86 @@ type apiCompletedItem struct {
 	Title       string `json:"title"`
 	Subject     string `json:"subject,omitempty"`
 	Deadline    string `json:"deadline,omitempty"`
-	CompletedAt string `json:"completed_at"`
+	CompletedAt string `json:"completed_at,omitempty"`
 }
 
 func (b *Bot) handleAnalyticsDay(w http.ResponseWriter, r *http.Request, userID int64) {
+	b.analyticsItems(w, r, userID, "day")
+}
+
+func (b *Bot) handleAnalyticsItems(w http.ResponseWriter, r *http.Request, userID int64) {
+	b.analyticsItems(w, r, userID, r.URL.Query().Get("metric"))
+}
+
+func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int64, metric string) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	dateParam := strings.TrimSpace(r.URL.Query().Get("date"))
-	day, err := time.ParseInLocation("2006-01-02", dateParam, b.config.Timezone)
-	if err != nil || day.Format("2006-01-02") != dateParam {
-		http.Error(w, "date must be in YYYY-MM-DD format", http.StatusBadRequest)
+	loc := b.config.Timezone
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	args := []any{userID, loc.String(), today}
+	var filter string
+	switch metric {
+	case "week", "month", "day":
+		start := analyticsWeekStart(today)
+		end := start.AddDate(0, 0, 7)
+		if metric != "week" {
+			layout, value := "2006-01", r.URL.Query().Get("month")
+			if metric == "day" {
+				layout, value = "2006-01-02", r.URL.Query().Get("date")
+			}
+			var err error
+			start, err = time.ParseInLocation(layout, value, loc)
+			if err != nil || start.Format(layout) != value {
+				http.Error(w, "invalid analytics period", http.StatusBadRequest)
+				return
+			}
+			end = start.AddDate(0, 1, 0)
+			if metric == "day" {
+				end = start.AddDate(0, 0, 1)
+			}
+		}
+		filter = "completed_at >= $4 AND completed_at < $5"
+		args = append(args, start, end)
+	case "on_time":
+		filter = "on_time"
+	case "uncompleted":
+		filter = "NOT completed"
+	case "overdue":
+		filter = "overdue"
+	default:
+		http.Error(w, "invalid metric", http.StatusBadRequest)
 		return
 	}
-	end := day.AddDate(0, 0, 1)
-	items := make([]apiCompletedItem, 0)
-	rows, err := b.db.QueryContext(r.Context(), `
-		SELECT h.id, h.subject, h.title, h.deadline, s.completed_at
-		FROM homework h JOIN homework_status s ON s.homework_id = h.id
-		WHERE h.chat_id = $1 AND s.is_completed = TRUE AND s.completed_at >= $2 AND s.completed_at < $3
-		ORDER BY s.completed_at, h.id`, userID, day, end)
+	rows, err := b.db.QueryContext(r.Context(), analyticsRecords+`
+		SELECT id, kind, subject, title, deadline, completed_at FROM records
+		WHERE `+filter+` ORDER BY completed_at DESC NULLS LAST, deadline, id`, args...)
 	if err != nil {
-		log.Printf("get completed tasks for analytics day: %v", err)
+		log.Printf("get analytics items: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
+	defer rows.Close()
+	items := make([]apiCompletedItem, 0)
 	for rows.Next() {
 		var item apiCompletedItem
-		var deadline, completedAt time.Time
-		item.Kind = "task"
-		if err := rows.Scan(&item.ID, &item.Subject, &item.Title, &deadline, &completedAt); err != nil {
-			rows.Close()
-			log.Printf("scan completed task for analytics day: %v", err)
+		var deadline time.Time
+		var completed sql.NullTime
+		if err := rows.Scan(&item.ID, &item.Kind, &item.Subject, &item.Title, &deadline, &completed); err != nil {
+			log.Printf("scan analytics item: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
-		item.Deadline = deadline.In(b.config.Timezone).Format("2006-01-02")
-		item.CompletedAt = completedAt.In(b.config.Timezone).Format(time.RFC3339)
+		item.Deadline = deadline.In(loc).Format("2006-01-02")
+		if completed.Valid {
+			item.CompletedAt = completed.Time.In(loc).Format(time.RFC3339)
+		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
-		log.Printf("iterate completed tasks for analytics day: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	rows.Close()
-	eventRows, err := b.db.QueryContext(r.Context(), `
-		SELECT id, title, completed_at FROM calendar_events
-		WHERE chat_id = $1 AND is_completed = TRUE AND completed_at >= $2 AND completed_at < $3
-		ORDER BY completed_at, id`, userID, day, end)
-	if err != nil {
-		log.Printf("get completed events for analytics day: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	defer eventRows.Close()
-	for eventRows.Next() {
-		var item apiCompletedItem
-		var completedAt time.Time
-		item.Kind = "event"
-		if err := eventRows.Scan(&item.ID, &item.Title, &completedAt); err != nil {
-			log.Printf("scan completed event for analytics day: %v", err)
-			http.Error(w, "database error", http.StatusInternalServerError)
-			return
-		}
-		item.CompletedAt = completedAt.In(b.config.Timezone).Format(time.RFC3339)
-		items = append(items, item)
-	}
-	if err := eventRows.Err(); err != nil {
-		log.Printf("iterate completed events for analytics day: %v", err)
+		log.Printf("read analytics items: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
