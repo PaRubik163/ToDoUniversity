@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"homework-reminder-bot/internal/assistant"
 	"homework-reminder-bot/internal/config"
 	"homework-reminder-bot/internal/domain"
 	"homework-reminder-bot/internal/ratelimit"
@@ -24,12 +23,10 @@ import (
 const pollTimeout = 25 * time.Second
 
 type Bot struct {
-	assistant *assistant.Service
-	provider  assistant.AIProvider
-	config    config.Config
-	db        *sql.DB
-	client    *http.Client
-	limiter   ratelimit.Limiter
+	config  config.Config
+	db      *sql.DB
+	client  *http.Client
+	limiter ratelimit.Limiter
 }
 
 type updateResponse struct {
@@ -60,14 +57,11 @@ type homework = domain.Homework
 
 // New constructs the Telegram bot and its HTTP application services.
 func New(appConfig config.Config, db *sql.DB, limiter ratelimit.Limiter) *Bot {
-	provider := assistant.NewGroq(db, appConfig)
 	return &Bot{
-		assistant: assistant.New(db, appConfig, provider),
-		provider:  provider,
-		config:    appConfig,
-		db:        db,
-		client:    &http.Client{Timeout: pollTimeout + 10*time.Second},
-		limiter:   limiter,
+		config:  appConfig,
+		db:      db,
+		client:  &http.Client{Timeout: pollTimeout + 10*time.Second},
+		limiter: limiter,
 	}
 }
 
@@ -75,7 +69,7 @@ func New(appConfig config.Config, db *sql.DB, limiter ratelimit.Limiter) *Bot {
 func (b *Bot) Run(ctx context.Context) error {
 	if b.config.MiniAppURL != "" {
 		if err := b.setMenuButton(ctx); err != nil {
-			log.Print("set menu button failed")
+			log.Printf("set menu button: %v", err)
 		}
 	} else {
 		log.Println("MINI_APP_URL not set: skipping Telegram menu button, mini app will only be reachable directly by URL")
@@ -87,11 +81,7 @@ func (b *Bot) Run(ctx context.Context) error {
 		name string
 		err  error
 	}
-	results := make(chan workerResult, 4)
-	go func() {
-		b.assistant.Run(runCtx, b.notifyAssistant)
-		results <- workerResult{name: "assistant"}
-	}()
+	results := make(chan workerResult, 3)
 	go func() {
 		b.reminderLoop(runCtx)
 		results <- workerResult{name: "reminders"}
@@ -103,7 +93,7 @@ func (b *Bot) Run(ctx context.Context) error {
 	parentDone := ctx.Done()
 	completed := 0
 	var runErr error
-	for completed < 4 {
+	for completed < 3 {
 		select {
 		case <-parentDone:
 			parentDone = nil
@@ -136,7 +126,7 @@ func (b *Bot) poll(ctx context.Context) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			log.Print("getUpdates failed")
+			log.Printf("getUpdates: %v", err)
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -148,7 +138,7 @@ func (b *Bot) poll(ctx context.Context) error {
 			offset = update.UpdateID + 1
 			if update.Callback != nil {
 				if err := b.handleDraftButton(ctx, update.Callback); err != nil {
-					log.Print("callback failed")
+					log.Printf("draft button: %v", err)
 				}
 				continue
 			}
@@ -156,7 +146,7 @@ func (b *Bot) poll(ctx context.Context) error {
 				continue
 			}
 			if err := b.handleMessage(ctx, update.Message); err != nil {
-				log.Print("handle message failed")
+				log.Printf("handle message: %v", err)
 				_ = b.sendMessage(ctx, update.Message.Chat.ID, b.chatLanguage(ctx, update.Message.Chat.ID, update.Message.From.LanguageCode).pick("Не получилось обработать сообщение. Попробуйте ещё раз.", "I couldn't process that message. Please try again."))
 			}
 		}
@@ -189,11 +179,6 @@ func (b *Bot) getUpdates(ctx context.Context, offset int64) ([]Update, error) {
 func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 	lang := b.chatLanguage(ctx, msg.Chat.ID, msg.From.LanguageCode)
 	text := strings.TrimSpace(msg.Text)
-	if msg.Chat.Type == "private" && msg.Chat.ID == msg.From.ID && strings.HasPrefix(text, "/") {
-		if handled, err := b.assistantCommand(ctx, msg, lang); handled {
-			return err
-		}
-	}
 	switch {
 	case text == "/start":
 		if _, err := b.db.ExecContext(ctx, `INSERT INTO user_settings (chat_id, language) VALUES ($1, $2) ON CONFLICT (chat_id) DO NOTHING`, msg.Chat.ID, normalizedLanguage(msg.From.LanguageCode)); err != nil {
@@ -204,19 +189,19 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 			if err := b.sendWebAppButton(ctx, msg.Chat.ID, welcome, button, b.config.MiniAppURL); err == nil {
 				return nil
 			} else {
-				log.Print("send web app button failed")
+				log.Printf("send web app button: %v", err)
 			}
 		}
 		return b.sendMessage(ctx, msg.Chat.ID, welcome)
 	case text == "/help":
-		helpText := lang.pick(helpText, englishHelp) + "\n\n" + assistantHelp(lang)
+		helpText := lang.pick(helpText, englishHelp)
 		if b.config.MiniAppURL != "" {
 			_, button := startCopy(string(lang))
 			err := b.sendWebAppButton(ctx, msg.Chat.ID, helpText, button, b.config.MiniAppURL)
 			if err == nil {
 				return nil
 			}
-			log.Print("send web app button failed")
+			log.Printf("send web app button: %v", err)
 		}
 		return b.sendMessage(ctx, msg.Chat.ID, helpText)
 	case strings.HasPrefix(text, "/link"):
@@ -716,7 +701,7 @@ func (b *Bot) sendMessage(ctx context.Context, chatID int64, text string) error 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := b.client.Do(req)
 	if err != nil {
-		return errors.New("Telegram delivery failed")
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
