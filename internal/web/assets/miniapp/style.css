@@ -464,16 +464,15 @@ body[data-theme="classic"][data-color-scheme="dark"] .calendar-date.selected { b
 }
 .stat-card span { color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.3; }
 .stat-card strong { color: var(--olive); font: 600 30px/.9 "Cormorant Garamond", Georgia, serif; }
-.stat-card--month strong { color: var(--wine); }
 .stat-card--overdue strong { color: var(--red); }
 .analytics-grid button.stat-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .stat-card:active { transform: scale(.98); }
-.stat-card--progress { align-items: center; text-align: center; }
+.stat-card--month { align-items: center; text-align: center; }
 .month-progress {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(94px, 100%);
+  width: min(76px, 100%);
   aspect-ratio: 1;
   margin: auto;
   --progress-color: #ef5964;
@@ -486,7 +485,7 @@ body[data-theme="classic"][data-color-scheme="dark"] .calendar-date.selected { b
   inset: 0;
   border-radius: 50%;
   background: conic-gradient(var(--progress-color) var(--progress, 0%), var(--line) 0);
-  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), black calc(100% - 7px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), black calc(100% - 6px));
 }
 .analytics-grid .stat-card .month-progress strong {
   font-family: inherit;
