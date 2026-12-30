@@ -227,6 +227,7 @@ type apiAnalytics struct {
 	CompletedThisMonth int                  `json:"completed_this_month"`
 	PreviousMonthTotal int                  `json:"previous_month_total"`
 	CompletedOnTime    int                  `json:"completed_on_time"`
+	CompletedLate      int                  `json:"completed_late"`
 	Uncompleted        int                  `json:"uncompleted"`
 	Overdue            int                  `json:"overdue"`
 	WeekStart          string               `json:"week_start"`
@@ -279,6 +280,7 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 	}
 	defer rows.Close()
 	counts := make(map[string]int)
+	onTimeCounts := make(map[string]int)
 	previousStart := monthStart.AddDate(0, -1, 0).Format("2006-01-02")
 	currentStart := monthStart.Format("2006-01-02")
 	for rows.Next() {
@@ -289,12 +291,12 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
-		result.CompletedOnTime += onTime
 		result.Uncompleted += unfinished
 		result.Overdue += overdue
 		if date.Valid {
 			key := date.Time.Format("2006-01-02")
 			counts[key] = done
+			onTimeCounts[key] = onTime
 			if key >= previousStart && key < currentStart {
 				result.PreviousMonthTotal += done
 			}
@@ -306,7 +308,7 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 		return
 	}
 	result.WeekDays, result.CompletedThisWeek = dailyCompletions(weekStart, weekEnd, counts)
-	result.MonthDays, result.CompletedThisMonth = dailyCompletions(monthStart, monthEnd, counts)
+	result.MonthDays, result.CompletedThisMonth, result.CompletedOnTime, result.CompletedLate = analyticsMonthCompletions(monthStart, monthEnd, counts, onTimeCounts)
 	writeJSON(w, result)
 }
 
@@ -324,6 +326,17 @@ func dailyCompletions(start, end time.Time, counts map[string]int) ([]apiDailyCo
 		total += counts[key]
 	}
 	return days, total
+}
+
+// analyticsMonthCompletions partitions the selected month's completions by
+// whether their original deadline was met.
+func analyticsMonthCompletions(start, end time.Time, counts, onTimeCounts map[string]int) ([]apiDailyCompletion, int, int, int) {
+	days, total := dailyCompletions(start, end, counts)
+	onTime := 0
+	for _, day := range days {
+		onTime += onTimeCounts[day.Date]
+	}
+	return days, total, onTime, total - onTime
 }
 
 // Open tasks follow the To Do tabs. Calendar events contribute only when
@@ -372,13 +385,16 @@ func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int6
 	args := []any{userID, loc.String(), today}
 	var filter string
 	switch metric {
-	case "week", "month", "day":
+	case "week", "month", "day", "on_time", "late":
 		start := analyticsWeekStart(today)
 		end := start.AddDate(0, 0, 7)
 		if metric != "week" {
 			layout, value := "2006-01", r.URL.Query().Get("month")
 			if metric == "day" {
 				layout, value = "2006-01-02", r.URL.Query().Get("date")
+			}
+			if value == "" && (metric == "on_time" || metric == "late") {
+				value = now.Format("2006-01")
 			}
 			var err error
 			start, err = time.ParseInLocation(layout, value, loc)
@@ -393,8 +409,11 @@ func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int6
 		}
 		filter = "completed_at >= $4 AND completed_at < $5"
 		args = append(args, start, end)
-	case "on_time":
-		filter = "on_time"
+		if metric == "on_time" {
+			filter += " AND completed AND on_time"
+		} else if metric == "late" {
+			filter += " AND completed AND on_time IS NOT TRUE"
+		}
 	case "uncompleted":
 		filter = "NOT completed"
 	case "overdue":
