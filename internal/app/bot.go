@@ -23,11 +23,10 @@ import (
 const pollTimeout = 25 * time.Second
 
 type Bot struct {
-	config          config.Config
-	db              *sql.DB
-	client          *http.Client
-	limiter         ratelimit.Limiter
-	recommendations *service.GeminiRecommendations
+	config  config.Config
+	db      *sql.DB
+	client  *http.Client
+	limiter ratelimit.Limiter
 }
 
 type updateResponse struct {
@@ -36,8 +35,9 @@ type updateResponse struct {
 }
 
 type Update struct {
-	UpdateID int64    `json:"update_id"`
-	Message  *Message `json:"message"`
+	Callback *draftCallback `json:"callback_query"`
+	UpdateID int64          `json:"update_id"`
+	Message  *Message       `json:"message"`
 }
 
 type Message struct {
@@ -58,11 +58,10 @@ type homework = domain.Homework
 // New constructs the Telegram bot and its HTTP application services.
 func New(appConfig config.Config, db *sql.DB, limiter ratelimit.Limiter) *Bot {
 	return &Bot{
-		config:          appConfig,
-		db:              db,
-		client:          &http.Client{Timeout: pollTimeout + 10*time.Second},
-		limiter:         limiter,
-		recommendations: service.NewGeminiRecommendations(appConfig.GeminiAPIKey, appConfig.GeminiModel),
+		config:  appConfig,
+		db:      db,
+		client:  &http.Client{Timeout: pollTimeout + 10*time.Second},
+		limiter: limiter,
 	}
 }
 
@@ -137,12 +136,18 @@ func (b *Bot) poll(ctx context.Context) error {
 		}
 		for _, update := range updates {
 			offset = update.UpdateID + 1
+			if update.Callback != nil {
+				if err := b.handleDraftButton(ctx, update.Callback); err != nil {
+					log.Printf("draft button: %v", err)
+				}
+				continue
+			}
 			if update.Message == nil || strings.TrimSpace(update.Message.Text) == "" {
 				continue
 			}
 			if err := b.handleMessage(ctx, update.Message); err != nil {
 				log.Printf("handle message: %v", err)
-				_ = b.sendMessage(ctx, update.Message.Chat.ID, "Не получилось обработать сообщение. Попробуйте ещё раз.")
+				_ = b.sendMessage(ctx, update.Message.Chat.ID, b.chatLanguage(ctx, update.Message.Chat.ID, update.Message.From.LanguageCode).pick("Не получилось обработать сообщение. Попробуйте ещё раз.", "I couldn't process that message. Please try again."))
 			}
 		}
 	}
@@ -150,7 +155,7 @@ func (b *Bot) poll(ctx context.Context) error {
 
 func (b *Bot) getUpdates(ctx context.Context, offset int64) ([]Update, error) {
 	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/getUpdates", b.config.TelegramBotToken)
-	form := url.Values{"timeout": {"25"}, "offset": {fmt.Sprint(offset)}}
+	form := url.Values{"timeout": {"25"}, "offset": {fmt.Sprint(offset)}, "allowed_updates": {`["message","callback_query"]`}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err
@@ -172,13 +177,14 @@ func (b *Bot) getUpdates(ctx context.Context, offset int64) ([]Update, error) {
 }
 
 func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
+	lang := b.chatLanguage(ctx, msg.Chat.ID, msg.From.LanguageCode)
 	text := strings.TrimSpace(msg.Text)
 	switch {
 	case text == "/start":
 		if _, err := b.db.ExecContext(ctx, `INSERT INTO user_settings (chat_id, language) VALUES ($1, $2) ON CONFLICT (chat_id) DO NOTHING`, msg.Chat.ID, normalizedLanguage(msg.From.LanguageCode)); err != nil {
 			log.Printf("save Telegram language: %v", err)
 		}
-		welcome, button := startCopy(msg.From.LanguageCode)
+		welcome, button := startCopy(string(lang))
 		if b.config.MiniAppURL != "" {
 			if err := b.sendWebAppButton(ctx, msg.Chat.ID, welcome, button, b.config.MiniAppURL); err == nil {
 				return nil
@@ -188,8 +194,9 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 		}
 		return b.sendMessage(ctx, msg.Chat.ID, welcome)
 	case text == "/help":
+		helpText := lang.pick(helpText, englishHelp)
 		if b.config.MiniAppURL != "" {
-			_, button := startCopy(msg.From.LanguageCode)
+			_, button := startCopy(string(lang))
 			err := b.sendWebAppButton(ctx, msg.Chat.ID, helpText, button, b.config.MiniAppURL)
 			if err == nil {
 				return nil
@@ -200,34 +207,34 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 	case strings.HasPrefix(text, "/link"):
 		parts := strings.Fields(text)
 		if msg.Chat.Type != "private" || msg.From.ID <= 0 || len(parts) != 2 {
-			return b.sendMessage(ctx, msg.Chat.ID, "Для привязки отправьте боту в личном чате: /link КОД")
+			return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Для привязки отправьте боту в личном чате: /link КОД", "Send /link CODE to the bot in a private chat to link your account."))
 		}
 		allowed, retryAfter, err := b.limiter.Allow(ctx, "telegram:link:user:"+strconv.FormatInt(msg.From.ID, 10), 5, 10*time.Minute)
 		if err != nil {
 			log.Printf("Telegram link rate limit unavailable: %v", err)
-			return b.sendMessage(ctx, msg.Chat.ID, "Сервис временно недоступен. Попробуйте позже.")
+			return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Сервис временно недоступен. Попробуйте позже.", "The service is temporarily unavailable. Please try again later."))
 		}
 		if !allowed {
 			seconds := int(retryAfter.Round(time.Second).Seconds())
-			return b.sendMessage(ctx, msg.Chat.ID, fmt.Sprintf("Слишком много попыток. Попробуйте через %d секунд.", seconds))
+			return b.sendMessage(ctx, msg.Chat.ID, fmt.Sprintf(lang.pick("Слишком много попыток. Попробуйте через %d секунд.", "Too many attempts. Try again in %d seconds."), seconds))
 		}
 		linker := service.NewAuthService(postgres.NewAuthRepository(b.db), b.config.JWTSecret)
 		if err := linker.LinkTelegramAccount(ctx, parts[1], msg.From.ID); err != nil {
-			return b.sendMessage(ctx, msg.Chat.ID, "Код привязки недействителен или истёк. Создайте новый на сайте.")
+			return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Код привязки недействителен или истёк. Создайте новый на сайте.", "This link code is invalid or has expired. Get a new code on the website."))
 		}
-		return b.sendMessage(ctx, msg.Chat.ID, "Аккаунты связаны. Обновите страницу сайта — там появятся ваши прежние задачи Telegram.")
+		return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Аккаунты связаны. Обновите страницу сайта — там появятся ваши прежние задачи Telegram.", "Accounts linked. Refresh the website to see your existing Telegram tasks."))
 	case text == "/list" || text == "Список":
-		return b.sendHomeworkList(ctx, msg.Chat.ID)
+		return b.sendHomeworkList(ctx, lang, msg.Chat.ID)
 	case strings.HasPrefix(text, "/delete") || strings.HasPrefix(text, "Удалить"):
-		return b.deleteHomework(ctx, msg.Chat.ID, text)
+		return b.deleteHomework(ctx, lang, msg.Chat.ID, text)
 	case strings.HasPrefix(text, "/edit"):
-		return b.editHomeworkText(ctx, msg.Chat.ID, text)
+		return b.editHomeworkText(ctx, lang, msg.Chat.ID, text)
 	case strings.HasPrefix(text, "/remindtime"):
-		return b.setReminderTimeText(ctx, msg.Chat.ID, text)
-	case strings.Contains(strings.ToLower(text), "предмет:"):
+		return b.setReminderTimeText(ctx, lang, msg.Chat.ID, text)
+	case strings.Contains(strings.ToLower(text), "предмет:") || strings.Contains(strings.ToLower(text), "subject:"):
 		subject, title, deadline, err := parseHomework(text, b.config.Timezone, time.Now().In(b.config.Timezone))
 		if err != nil {
-			return b.sendMessage(ctx, msg.Chat.ID, "Не удалось прочитать задание: "+err.Error()+"\n\n"+formatExample)
+			return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Не удалось прочитать задание: "+err.Error()+"\n\n"+formatExample, "Check the task fields and deadline.\n\n"+englishExample))
 		}
 		var id int64
 		err = b.db.QueryRowContext(ctx, `
@@ -242,9 +249,12 @@ func (b *Bot) handleMessage(ctx context.Context, msg *Message) error {
 		if err != nil {
 			return err
 		}
-		return b.sendMessage(ctx, msg.Chat.ID, fmt.Sprintf("Записала задание №%d. Напомню за 7 дней до дедлайна и далее каждый день.", id))
+		return b.sendMessage(ctx, msg.Chat.ID, fmt.Sprintf(lang.pick("Записала задание №%d. Напомню за 7 дней до дедлайна и далее каждый день.", "Task #%d saved. Reminders start seven days before the deadline."), id))
 	default:
-		return b.sendMessage(ctx, msg.Chat.ID, "Я понимаю добавление задания, /list, /edit, /delete и /remindtime.\n\n"+formatExample)
+		if msg.Chat.Type == "private" && !strings.HasPrefix(text, "/") {
+			return b.previewTask(ctx, msg, lang)
+		}
+		return b.sendMessage(ctx, msg.Chat.ID, lang.pick("Я понимаю добавление задания, /list, /edit, /delete и /remindtime.\n\n", "Send a task or use /list, /edit, /delete or /remindtime.\n\n")+lang.pick(formatExample, englishExample))
 	}
 }
 
@@ -281,14 +291,14 @@ func normalizedLanguage(languageCode string) string {
 	return "en"
 }
 
-func (b *Bot) deleteHomework(ctx context.Context, chatID int64, text string) error {
+func (b *Bot) deleteHomework(ctx context.Context, lang botLanguage, chatID int64, text string) error {
 	parts := strings.Fields(text)
 	if len(parts) != 2 {
-		return b.sendMessage(ctx, chatID, "Укажите номер задания, например: /delete 3")
+		return b.sendMessage(ctx, chatID, lang.pick("Укажите номер задания, например: /delete 3", "Enter a task number, for example /delete 3."))
 	}
 	var id int64
 	if _, err := fmt.Sscan(parts[1], &id); err != nil || id < 1 {
-		return b.sendMessage(ctx, chatID, "Номер задания должен быть числом: /delete 3")
+		return b.sendMessage(ctx, chatID, lang.pick("Номер задания должен быть числом: /delete 3", "Use a numeric task ID, for example /delete 3."))
 	}
 	result, err := b.db.ExecContext(ctx, "DELETE FROM homework WHERE id = $1 AND chat_id = $2", id, chatID)
 	if err != nil {
@@ -299,27 +309,27 @@ func (b *Bot) deleteHomework(ctx context.Context, chatID int64, text string) err
 		return err
 	}
 	if count == 0 {
-		return b.sendMessage(ctx, chatID, "Задание с таким номером не найдено.")
+		return b.sendMessage(ctx, chatID, lang.pick("Задание с таким номером не найдено.", "No task found with that number."))
 	}
-	return b.sendMessage(ctx, chatID, "Задание удалено ✅")
+	return b.sendMessage(ctx, chatID, lang.pick("Задание удалено ✅", "Task deleted ✅"))
 }
 
-func (b *Bot) editHomeworkText(ctx context.Context, chatID int64, text string) error {
+func (b *Bot) editHomeworkText(ctx context.Context, lang botLanguage, chatID int64, text string) error {
 	lines := strings.SplitN(text, "\n", 2)
 	header := strings.Fields(lines[0])
 	if len(header) != 2 {
-		return b.sendMessage(ctx, chatID, "Формат: /edit НОМЕР, затем поля как при создании.\n\n"+editExample)
+		return b.sendMessage(ctx, chatID, lang.pick("Формат: /edit НОМЕР, затем поля как при создании.\n\n", "Send /edit NUMBER followed by the task fields.\n\n")+lang.pick(editExample, englishEditExample))
 	}
 	id, err := strconv.ParseInt(header[1], 10, 64)
 	if err != nil || id < 1 {
-		return b.sendMessage(ctx, chatID, "Номер задания должен быть числом: /edit 3")
+		return b.sendMessage(ctx, chatID, lang.pick("Номер задания должен быть числом: /edit 3", "Use a numeric task ID, for example /edit 3."))
 	}
 	if len(lines) < 2 {
-		return b.sendMessage(ctx, chatID, "Не хватает полей после номера.\n\n"+editExample)
+		return b.sendMessage(ctx, chatID, lang.pick("Не хватает полей после номера.\n\n", "Add the task fields after the number.\n\n")+lang.pick(editExample, englishEditExample))
 	}
 	subject, title, deadline, err := parseHomework(lines[1], b.config.Timezone, time.Now().In(b.config.Timezone))
 	if err != nil {
-		return b.sendMessage(ctx, chatID, "Не удалось прочитать задание: "+err.Error()+"\n\n"+editExample)
+		return b.sendMessage(ctx, chatID, lang.pick("Не удалось прочитать задание: "+err.Error()+"\n\n"+editExample, "Check the task fields and deadline.\n\n"+englishEditExample))
 	}
 	result, err := b.db.ExecContext(ctx, `UPDATE homework SET subject = $1, title = $2, deadline = $3 WHERE id = $4 AND chat_id = $5`, subject, title, deadline, id, chatID)
 	if err != nil {
@@ -330,24 +340,24 @@ func (b *Bot) editHomeworkText(ctx context.Context, chatID int64, text string) e
 		return err
 	}
 	if count == 0 {
-		return b.sendMessage(ctx, chatID, "Задание с таким номером не найдено.")
+		return b.sendMessage(ctx, chatID, lang.pick("Задание с таким номером не найдено.", "No task found with that number."))
 	}
-	return b.sendMessage(ctx, chatID, fmt.Sprintf("Задание №%d обновлено ✅", id))
+	return b.sendMessage(ctx, chatID, fmt.Sprintf(lang.pick("Задание №%d обновлено ✅", "Task #%d updated ✅"), id))
 }
 
-func (b *Bot) setReminderTimeText(ctx context.Context, chatID int64, text string) error {
+func (b *Bot) setReminderTimeText(ctx context.Context, lang botLanguage, chatID int64, text string) error {
 	parts := strings.Fields(text)
 	if len(parts) != 2 {
-		return b.sendMessage(ctx, chatID, "Формат: /remindtime ЧЧ:ММ, например /remindtime 19:00")
+		return b.sendMessage(ctx, chatID, lang.pick("Формат: /remindtime ЧЧ:ММ, например /remindtime 19:00", "Use /remindtime HH:MM, for example /remindtime 19:00."))
 	}
 	hour, minute, err := parseClockTime(parts[1])
 	if err != nil {
-		return b.sendMessage(ctx, chatID, "Не удалось прочитать время: "+err.Error()+"\n\nФормат: /remindtime 19:00")
+		return b.sendMessage(ctx, chatID, lang.pick("Не удалось прочитать время: "+err.Error()+"\n\nФормат: /remindtime 19:00", "Enter a 24-hour time, for example /remindtime 19:00."))
 	}
 	if err := b.setReminderTime(ctx, chatID, hour, minute); err != nil {
 		return err
 	}
-	return b.sendMessage(ctx, chatID, fmt.Sprintf("Готово, буду напоминать каждый день в %02d:%02d.", hour, minute))
+	return b.sendMessage(ctx, chatID, fmt.Sprintf(lang.pick("Готово, буду напоминать каждый день в %02d:%02d.", "Daily reminder time set to %02d:%02d."), hour, minute))
 }
 
 func (b *Bot) setReminderTime(ctx context.Context, chatID int64, hour, minute int) error {
@@ -369,7 +379,7 @@ func parseClockTime(value string) (hour, minute int, err error) {
 	return parsed.Hour(), parsed.Minute(), nil
 }
 
-func (b *Bot) sendHomeworkList(ctx context.Context, chatID int64) error {
+func (b *Bot) sendHomeworkList(ctx context.Context, lang botLanguage, chatID int64) error {
 	rows, err := b.db.QueryContext(ctx, `
 		SELECT h.id, h.subject, h.title, h.deadline
 		FROM homework h
@@ -392,23 +402,23 @@ func (b *Bot) sendHomeworkList(ctx context.Context, chatID int64) error {
 		return err
 	}
 	if len(items) == 0 {
-		return b.sendMessage(ctx, chatID, "Список заданий пуст.")
+		return b.sendMessage(ctx, chatID, lang.pick("Список заданий пуст.", "Your task list is empty."))
 	}
 
 	now := time.Now().In(b.config.Timezone)
 	var out strings.Builder
-	out.WriteString("Задания по приоритету (ближайший дедлайн — выше):\n")
+	out.WriteString(lang.pick("Задания по приоритету (ближайший дедлайн — выше):\n", "Tasks by deadline, earliest first:\n"))
 	for i, item := range items {
 		deadline := item.Deadline.In(b.config.Timezone)
 		days := domain.CalendarDays(now, deadline, b.config.Timezone)
-		status := fmt.Sprintf("осталось %d дн.", days)
+		status := fmt.Sprintf(lang.pick("осталось %d дн.", "days remaining: %d"), days)
 		if days < 0 {
-			status = fmt.Sprintf("просрочено на %d дн.", -days)
+			status = fmt.Sprintf(lang.pick("просрочено на %d дн.", "days overdue: %d"), -days)
 		}
 		if days == 0 {
-			status = "срок сегодня"
+			status = lang.pick("срок сегодня", "due today")
 		}
-		fmt.Fprintf(&out, "\n%d. №%d — %s\n%s\nДедлайн: %s (%s)", i+1, item.ID, item.Subject, item.Title, deadline.Format("02.01.2006"), status)
+		fmt.Fprintf(&out, lang.pick("\n%d. №%d — %s\n%s\nДедлайн: %s (%s)", "\n%d. #%d — %s\n%s\nDeadline: %s (%s)"), i+1, item.ID, item.Subject, item.Title, deadline.Format("02.01.2006"), status)
 	}
 	return b.sendMessage(ctx, chatID, out.String())
 }
@@ -416,6 +426,8 @@ func (b *Bot) sendHomeworkList(ctx context.Context, chatID int64) error {
 func (b *Bot) reminderLoop(ctx context.Context) {
 	// Tick once per minute, aligned to the start of the minute, and check which
 	// chats have their configured reminder time (default 09:00) right now.
+	b.generateDueScheduleEvents(ctx, time.Now().In(b.config.Timezone))
+	b.sendDueReports(ctx, time.Now().In(b.config.Timezone))
 	now := time.Now()
 	timer := time.NewTimer(time.Until(now.Truncate(time.Minute).Add(time.Minute)))
 	for {
@@ -425,126 +437,21 @@ func (b *Bot) reminderLoop(ctx context.Context) {
 			return
 		case <-timer.C:
 			local := time.Now().In(b.config.Timezone)
+			b.generateDueScheduleEvents(ctx, local)
 			b.sendDueReminders(ctx, local.Hour(), local.Minute())
 			b.sendDueEventReminders(ctx, local)
-			b.sendDueRecommendations(ctx, local)
+			b.sendStudySuggestions(ctx, local)
+			b.sendDueReports(ctx, local)
 			timer.Reset(time.Minute)
 		}
 	}
 }
 
-// sendDueRecommendations uses the first configured daily reminder time as the
-// user's recommendation delivery time and records one delivery per chat/day.
-func (b *Bot) sendDueRecommendations(ctx context.Context, now time.Time) {
-	if b.config.GeminiAPIKey == "" {
-		return
-	}
-	date := now.Format("2006-01-02")
-	clock := now.Format("15:04")
-	_, err := b.db.ExecContext(ctx, `INSERT INTO daily_recommendation_log (chat_id, recommendation_date)
-		SELECT chat_id, $1::date FROM user_settings
-		WHERE chat_id > 0 AND reminder_times[1] = $2::time
-		ON CONFLICT (chat_id, recommendation_date) DO NOTHING`, date, clock)
-	if err != nil {
-		log.Printf("schedule daily recommendations: %v", err)
-		return
-	}
-	type delivery struct {
-		chatID  int64
-		day     time.Time
-		attempt int
-	}
-	rows, err := b.db.QueryContext(ctx, `WITH due AS (
-		SELECT chat_id, recommendation_date FROM daily_recommendation_log
-		WHERE recommendation_date=$1::date AND status IN ('pending','sending')
-		  AND next_attempt_at <= $2 AND (locked_until IS NULL OR locked_until < $2)
-		ORDER BY chat_id LIMIT 20 FOR UPDATE SKIP LOCKED
-	)
-	UPDATE daily_recommendation_log l SET status='sending', attempts=l.attempts+1,
-		locked_until=$2 + interval '2 minutes'
-	FROM due WHERE l.chat_id=due.chat_id AND l.recommendation_date=due.recommendation_date
-	RETURNING l.chat_id, l.recommendation_date, l.attempts`, date, now)
-	if err != nil {
-		log.Printf("claim daily recommendations: %v", err)
-		return
-	}
-	deliveries := make([]delivery, 0)
-	for rows.Next() {
-		var job delivery
-		if err := rows.Scan(&job.chatID, &job.day, &job.attempt); err != nil {
-			log.Printf("scan daily recommendation delivery: %v", err)
-			continue
-		}
-		deliveries = append(deliveries, job)
-	}
-	if err := rows.Err(); err != nil {
-		log.Printf("iterate daily recommendation deliveries: %v", err)
-	}
-	rows.Close()
-	for _, job := range deliveries {
-		var language string
-		if err := b.db.QueryRowContext(ctx, `SELECT language FROM user_settings WHERE chat_id=$1`, job.chatID).Scan(&language); err != nil {
-			b.retryDailyRecommendation(ctx, job, now, err)
-			continue
-		}
-		stats, err := b.analyticsSnapshot(ctx, job.chatID, "")
-		if err != nil {
-			b.retryDailyRecommendation(ctx, job, now, err)
-			continue
-		}
-		answer, err := b.recommendations.Generate(ctx, language, stats)
-		if err != nil {
-			b.retryDailyRecommendation(ctx, job, now, err)
-			continue
-		}
-		message := dailyRecommendationTitle(language) + "\n\n" + answer
-		if len([]rune(message)) > 4000 {
-			message = string([]rune(message)[:4000])
-		}
-		if err := b.sendMessage(ctx, job.chatID, message); err != nil {
-			b.retryDailyRecommendation(ctx, job, now, err)
-			continue
-		}
-		if _, err := b.db.ExecContext(ctx, `UPDATE daily_recommendation_log SET status='sent', sent_at=$3, locked_until=NULL, last_error=NULL WHERE chat_id=$1 AND recommendation_date=$2`, job.chatID, job.day, now); err != nil {
-			log.Printf("mark daily recommendation sent for chat %d: %v", job.chatID, err)
-		}
-	}
-}
-
-func dailyRecommendationTitle(language string) string {
-	switch language {
-	case "en":
-		return "🌿 Your plan for today"
-	case "zh":
-		return "🌿 今日计划"
-	case "es":
-		return "🌿 Tu plan para hoy"
-	case "ar":
-		return "🌿 خطتك لهذا اليوم"
-	case "hy":
-		return "🌿 Այսօրվա պլանը"
-	default:
-		return "🌿 План на сегодня"
-	}
-}
-
-func (b *Bot) retryDailyRecommendation(ctx context.Context, job struct {
-	chatID  int64
-	day     time.Time
-	attempt int
-}, now time.Time, cause error) {
-	log.Printf("send daily recommendation to chat %d (attempt %d): %v", job.chatID, job.attempt, cause)
-	if _, err := b.db.ExecContext(ctx, `UPDATE daily_recommendation_log
-		SET status='pending', locked_until=NULL, next_attempt_at=$3 + make_interval(mins => LEAST(60, 5 * $4)), last_error=left($5,500)
-		WHERE chat_id=$1 AND recommendation_date=$2`, job.chatID, job.day, now, job.attempt, cause.Error()); err != nil {
-		log.Printf("schedule daily recommendation retry for chat %d: %v", job.chatID, err)
-	}
-}
-
 func (b *Bot) sendDueEventReminders(ctx context.Context, now time.Time) {
 	rows, err := b.db.QueryContext(ctx, `
-		SELECT id, chat_id, title, event_at
+		SELECT e.id, e.chat_id, e.title, e.event_at, e.all_day, COALESCE(s.language, 'en')
 		FROM calendar_events e
+		LEFT JOIN user_settings s ON s.chat_id=e.chat_id
 		LEFT JOIN calendar_event_reminder_log l ON l.event_id = e.id
 		WHERE e.is_completed = FALSE AND e.reminder_at IS NOT NULL
 		  AND e.reminder_at <= $1
@@ -559,7 +466,9 @@ func (b *Bot) sendDueEventReminders(ctx context.Context, now time.Time) {
 		var id, chatID int64
 		var title string
 		var eventAt time.Time
-		if err := rows.Scan(&id, &chatID, &title, &eventAt); err != nil {
+		var lang botLanguage
+		var allDay bool
+		if err := rows.Scan(&id, &chatID, &title, &eventAt, &allDay, &lang); err != nil {
 			log.Printf("scan event reminder: %v", err)
 			continue
 		}
@@ -571,7 +480,11 @@ func (b *Bot) sendDueEventReminders(ctx context.Context, now time.Time) {
 		if !claimed {
 			continue
 		}
-		message := fmt.Sprintf("📅 Напоминание о событии\n%s\n%s", title, eventAt.In(b.config.Timezone).Format("02.01.2006 в 15:04"))
+		layout := lang.pick("02.01.2006 в 15:04", "Jan 2, 2006 at 15:04")
+		if allDay {
+			layout = lang.pick("02.01.2006 · весь день", "Jan 2, 2006 · all day")
+		}
+		message := fmt.Sprintf(lang.pick("📅 Напоминание о событии\n%s\n%s", "📅 Event reminder\n%s\n%s"), title, eventAt.In(b.config.Timezone).Format(layout))
 		if err := b.sendMessage(ctx, chatID, message); err != nil {
 			log.Printf("send event reminder: %v", err)
 			b.retryEventReminder(ctx, id, err)
@@ -590,7 +503,7 @@ func (b *Bot) sendDueReminders(ctx context.Context, hour, minute int) {
 	b.sendPendingHomeworkRetries(ctx)
 	rows, err := b.db.QueryContext(ctx, `
 		SELECT h.id, h.chat_id, h.subject, h.title, h.deadline,
-			array_to_json(COALESCE(h.reminder_days, ARRAY[7]::smallint[]))::text
+			array_to_json(COALESCE(h.reminder_days, ARRAY[7]::smallint[]))::text, COALESCE(s.language, 'en')
 		FROM homework h
 		LEFT JOIN user_settings s ON s.chat_id = h.chat_id
 		LEFT JOIN homework_status hs ON hs.homework_id = h.id
@@ -613,8 +526,9 @@ func (b *Bot) sendDueReminders(ctx context.Context, hour, minute int) {
 	for rows.Next() {
 		var item homework
 		var chatID int64
+		var lang botLanguage
 		var reminderDaysJSON string
-		if err := rows.Scan(&item.ID, &chatID, &item.Subject, &item.Title, &item.Deadline, &reminderDaysJSON); err != nil {
+		if err := rows.Scan(&item.ID, &chatID, &item.Subject, &item.Title, &item.Deadline, &reminderDaysJSON, &lang); err != nil {
 			log.Print(err)
 			continue
 		}
@@ -644,7 +558,7 @@ func (b *Bot) sendDueReminders(ctx context.Context, hour, minute int) {
 		if !claimed {
 			continue
 		}
-		message := homeworkReminderMessage(item, time.Now().In(b.config.Timezone), b.config.Timezone)
+		message := homeworkReminderMessage(item, time.Now().In(b.config.Timezone), b.config.Timezone, lang)
 		if err := b.sendMessage(ctx, chatID, message); err != nil {
 			log.Printf("send reminder: %v", err)
 			b.retryHomeworkReminder(ctx, item.ID, today, reminderTime, err)
@@ -658,9 +572,10 @@ func (b *Bot) sendDueReminders(ctx context.Context, hour, minute int) {
 
 func (b *Bot) sendPendingHomeworkRetries(ctx context.Context) {
 	rows, err := b.db.QueryContext(ctx, `
-		SELECT rl.homework_id, rl.reminder_date, to_char(rl.reminder_time, 'HH24:MI'), h.chat_id, h.subject, h.title, h.deadline
+		SELECT rl.homework_id, rl.reminder_date, to_char(rl.reminder_time, 'HH24:MI'), h.chat_id, h.subject, h.title, h.deadline, COALESCE(s.language, 'en')
 		FROM reminder_log rl
 		JOIN homework h ON h.id=rl.homework_id
+		LEFT JOIN user_settings s ON s.chat_id=h.chat_id
 		LEFT JOIN homework_status hs ON hs.homework_id=h.id
 		WHERE rl.status='pending' AND rl.next_attempt_at<=now() AND (rl.locked_until IS NULL OR rl.locked_until<now())
 		  AND COALESCE(hs.is_completed,FALSE)=FALSE
@@ -673,9 +588,10 @@ func (b *Bot) sendPendingHomeworkRetries(ctx context.Context) {
 	for rows.Next() {
 		var id, chatID int64
 		var date time.Time
+		var lang botLanguage
 		var reminderTime string
 		var item homework
-		if err := rows.Scan(&id, &date, &reminderTime, &chatID, &item.Subject, &item.Title, &item.Deadline); err != nil {
+		if err := rows.Scan(&id, &date, &reminderTime, &chatID, &item.Subject, &item.Title, &item.Deadline, &lang); err != nil {
 			log.Printf("scan pending homework reminder: %v", err)
 			continue
 		}
@@ -687,7 +603,7 @@ func (b *Bot) sendPendingHomeworkRetries(ctx context.Context) {
 			}
 			continue
 		}
-		message := homeworkReminderMessage(item, time.Now().In(b.config.Timezone), b.config.Timezone)
+		message := homeworkReminderMessage(item, time.Now().In(b.config.Timezone), b.config.Timezone, lang)
 		if err := b.sendMessage(ctx, chatID, message); err != nil {
 			log.Printf("retry homework reminder: %v", err)
 			b.retryHomeworkReminder(ctx, id, dateValue, reminderTime, err)
@@ -702,8 +618,18 @@ func (b *Bot) sendPendingHomeworkRetries(ctx context.Context) {
 	}
 }
 
-func homeworkReminderMessage(item homework, now time.Time, timezone *time.Location) string {
+func homeworkReminderMessage(item homework, now time.Time, timezone *time.Location, lang botLanguage) string {
 	days := domain.CalendarDays(now, item.Deadline.In(timezone), timezone)
+	if lang == "en" {
+		status := "Due today"
+		if days > 0 {
+			status = fmt.Sprintf("Days remaining: %d", days)
+		}
+		if days < 0 {
+			status = fmt.Sprintf("Days overdue: %d", -days)
+		}
+		return fmt.Sprintf("⏰ %s\n%s — %s\nDeadline: %s", status, item.Subject, item.Title, item.Deadline.In(timezone).Format("Jan 2, 2006"))
+	}
 	word := "дней"
 	if days == 1 {
 		word = "день"
@@ -790,7 +716,16 @@ func parseHomework(text string, tz *time.Location, now time.Time) (subject, titl
 	for _, line := range strings.Split(text, "\n") {
 		key, value, found := strings.Cut(line, ":")
 		if found {
-			fields[strings.ToLower(strings.TrimSpace(key))] = strings.TrimSpace(value)
+			key = strings.ToLower(strings.TrimSpace(key))
+			switch key {
+			case "subject":
+				key = "предмет"
+			case "task":
+				key = "задание"
+			case "deadline":
+				key = "дедлайн"
+			}
+			fields[key] = strings.TrimSpace(value)
 		}
 	}
 	subject, title = fields["предмет"], fields["задание"]
@@ -846,3 +781,24 @@ const formatExample = "Формат:\nПредмет: Разработка бе�
 const editExample = "Формат:\n/edit 3\nПредмет: Разработка безопасного ПО\nЗадание: Практическая 1\nДедлайн: 6 октября"
 
 const helpText = "Присылайте задания в таком виде:\n\n" + formatExample + "\n\nКоманды:\n/list — задания по важности\n/edit НОМЕР — изменить задание (формат ниже)\n/delete НОМЕР — удалить выполненное задание\n/remindtime ЧЧ:ММ — во сколько напоминать каждый день (по умолчанию 09:00)\n\n" + editExample
+
+type botLanguage string
+
+func (b *Bot) chatLanguage(ctx context.Context, chatID int64, fallback string) botLanguage {
+	var language string
+	if err := b.db.QueryRowContext(ctx, `SELECT language FROM user_settings WHERE chat_id=$1`, chatID).Scan(&language); err == nil && validLanguage(language) {
+		return botLanguage(language)
+	}
+	return botLanguage(normalizedLanguage(fallback))
+}
+
+func (l botLanguage) pick(russian, english string) string {
+	if l == "en" {
+		return english
+	}
+	return russian
+}
+
+const englishExample = "Subject: Software development\nTask: Assignment 1\nDeadline: 2027-10-06"
+const englishEditExample = "/edit 3\n" + englishExample
+const englishHelp = "Send a task like this:\n\n" + englishExample + "\n\nCommands:\n/list — list tasks by deadline\n/edit NUMBER — edit a task\n/delete NUMBER — delete a task\n/remindtime HH:MM — set the daily reminder time (default 09:00)\n\n" + englishEditExample

@@ -70,10 +70,13 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/homework/", b.withAuth(homeworkHandler.Item, userService, authService))
 	mux.HandleFunc("/api/events", b.withAuth(b.handleEvents, userService, authService))
 	mux.HandleFunc("/api/events/", b.withAuth(b.handleEventItem, userService, authService))
+	mux.HandleFunc("/api/event-schedules", b.withAuth(b.handleEventSchedules, userService, authService))
+	mux.HandleFunc("/api/event-schedules/", b.withAuth(b.handleStopEventSchedule, userService, authService))
+	mux.HandleFunc("/api/calendar-order", b.withAuth(b.handleCalendarOrder, userService, authService))
 	mux.HandleFunc("/api/settings", b.withAuth(b.handleSettings, userService, authService))
 	mux.HandleFunc("/api/analytics", b.withAuth(b.handleAnalytics, userService, authService))
 	mux.HandleFunc("/api/analytics/day", b.withAuth(b.handleAnalyticsDay, userService, authService))
-	mux.HandleFunc("/api/analytics/recommendations", b.withAuth(b.handleAnalyticsRecommendations, userService, authService))
+	mux.HandleFunc("/api/analytics/items", b.withAuth(b.handleAnalyticsItems, userService, authService))
 
 	server := &http.Server{
 		Addr:              addr,
@@ -100,148 +103,6 @@ func (b *Bot) startWebServer(ctx context.Context, addr string) error {
 		return err
 	}
 	return nil
-}
-
-type analyticsRecommendationsRequest struct {
-	Language string `json:"language"`
-	Month    string `json:"month"`
-}
-
-func (b *Bot) handleAnalyticsRecommendations(w http.ResponseWriter, r *http.Request, userID int64) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if b.config.GeminiAPIKey == "" {
-		http.Error(w, "GEMINI_API_KEY is not configured", http.StatusServiceUnavailable)
-		return
-	}
-	var req analyticsRecommendationsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-	language := strings.ToLower(strings.TrimSpace(req.Language))
-	switch language {
-	case "ru", "en", "zh", "es", "ar", "hy":
-	default:
-		language = "ru"
-	}
-	stats, err := b.analyticsSnapshot(r.Context(), userID, req.Month)
-	if err != nil {
-		log.Printf("build analytics recommendations data: %v", err)
-		http.Error(w, "could not load analytics", http.StatusInternalServerError)
-		return
-	}
-	answer, err := b.recommendations.Generate(r.Context(), language, stats)
-	if err != nil {
-		log.Printf("generate analytics recommendations: %v", err)
-		http.Error(w, "could not generate recommendations", http.StatusBadGateway)
-		return
-	}
-	writeJSON(w, map[string]string{"recommendations": answer})
-}
-
-type recommendationSnapshot struct {
-	apiAnalytics
-	Tasks  []service.RecommendationTaskContext  `json:"tasks"`
-	Events []service.RecommendationEventContext `json:"upcoming_events"`
-}
-
-func (b *Bot) analyticsSnapshot(ctx context.Context, userID int64, monthParam string) ([]byte, error) {
-	var result recommendationSnapshot
-	now := time.Now().In(b.config.Timezone)
-	daysSinceMonday := (int(now.Weekday()) + 6) % 7
-	weekStart := time.Date(now.Year(), now.Month(), now.Day()-daysSinceMonday, 0, 0, 0, 0, b.config.Timezone)
-	weekEnd := weekStart.AddDate(0, 0, 7)
-	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, b.config.Timezone)
-	if monthParam != "" {
-		parsed, err := time.ParseInLocation("2006-01", monthParam, b.config.Timezone)
-		if err != nil || parsed.Format("2006-01") != monthParam {
-			return nil, fmt.Errorf("invalid analytics month")
-		}
-		monthStart = time.Date(parsed.Year(), parsed.Month(), 1, 0, 0, 0, 0, b.config.Timezone)
-	}
-	monthEnd := monthStart.AddDate(0, 1, 0)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, b.config.Timezone)
-	result.WeekDays = make([]apiDailyCompletion, 0, 7)
-	result.MonthDays = make([]apiDailyCompletion, 0, monthEnd.Day())
-	if err := b.db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE completed=FALSE), COUNT(*) FILTER (WHERE completed=FALSE AND due_at<$2) FROM (
-		SELECT COALESCE(s.is_completed,FALSE) AS completed,h.deadline AS due_at FROM homework h LEFT JOIN homework_status s ON s.homework_id=h.id WHERE h.chat_id=$1
-		UNION ALL SELECT is_completed,event_at FROM calendar_events WHERE chat_id=$1) tasks`, userID, today).Scan(&result.Uncompleted, &result.Overdue); err != nil {
-		return nil, err
-	}
-	if err := b.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM homework h JOIN homework_status s ON s.homework_id=h.id WHERE h.chat_id=$1 AND s.is_completed=TRUE AND s.completed_at IS NOT NULL AND (s.completed_at AT TIME ZONE $2)::date <= (h.deadline AT TIME ZONE $2)::date`, userID, b.config.Timezone.String()).Scan(&result.CompletedOnTime); err != nil {
-		return nil, err
-	}
-	week, err := b.completionCounts(ctx, userID, weekStart, weekEnd)
-	if err != nil {
-		return nil, err
-	}
-	month, err := b.completionCounts(ctx, userID, monthStart, monthEnd)
-	if err != nil {
-		return nil, err
-	}
-	for date := weekStart; date.Before(weekEnd); date = date.AddDate(0, 0, 1) {
-		key := date.Format("2006-01-02")
-		count := week[key]
-		result.WeekDays = append(result.WeekDays, apiDailyCompletion{Date: key, Count: count})
-		result.CompletedThisWeek += count
-	}
-	for date := monthStart; date.Before(monthEnd); date = date.AddDate(0, 0, 1) {
-		key := date.Format("2006-01-02")
-		count := month[key]
-		result.MonthDays = append(result.MonthDays, apiDailyCompletion{Date: key, Count: count})
-		result.CompletedThisMonth += count
-	}
-	// Give Gemini useful personal context without forwarding free-form notes.
-	result.Tasks = make([]service.RecommendationTaskContext, 0)
-	taskRows, err := b.db.QueryContext(ctx, `SELECT h.subject, h.title, h.priority, h.deadline
-		FROM homework h LEFT JOIN homework_status s ON s.homework_id=h.id
-		WHERE h.chat_id=$1 AND COALESCE(s.is_completed,FALSE)=FALSE
-		ORDER BY h.deadline, CASE h.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END
-		LIMIT 50`, userID)
-	if err != nil {
-		return nil, err
-	}
-	for taskRows.Next() {
-		var item service.RecommendationTaskContext
-		var deadline time.Time
-		if err := taskRows.Scan(&item.Subject, &item.Title, &item.Priority, &deadline); err != nil {
-			taskRows.Close()
-			return nil, err
-		}
-		item.Deadline = deadline.In(b.config.Timezone).Format("2006-01-02")
-		result.Tasks = append(result.Tasks, item)
-	}
-	if err := taskRows.Err(); err != nil {
-		taskRows.Close()
-		return nil, err
-	}
-	taskRows.Close()
-	result.Events = make([]service.RecommendationEventContext, 0)
-	eventRows, err := b.db.QueryContext(ctx, `SELECT title, event_at FROM calendar_events
-		WHERE chat_id=$1 AND is_completed=FALSE AND event_at >= $2 AND event_at < $3
-		ORDER BY event_at LIMIT 30`, userID, today, today.AddDate(0, 0, 14))
-	if err != nil {
-		return nil, err
-	}
-	for eventRows.Next() {
-		var item service.RecommendationEventContext
-		var at time.Time
-		if err := eventRows.Scan(&item.Title, &at); err != nil {
-			eventRows.Close()
-			return nil, err
-		}
-		item.At = at.In(b.config.Timezone).Format("2006-01-02 15:04")
-		result.Events = append(result.Events, item)
-	}
-	if err := eventRows.Err(); err != nil {
-		eventRows.Close()
-		return nil, err
-	}
-	eventRows.Close()
-	return json.Marshal(result)
 }
 
 func logRequests(next http.Handler) http.Handler {
@@ -362,18 +223,22 @@ func validateInitData(initData, botToken string) (int64, error) {
 }
 
 type apiAnalytics struct {
-	DueThisMonth       int                  `json:"due_this_month"`
-	CompletedThisWeek  int                  `json:"completed_this_week"`
-	CompletedThisMonth int                  `json:"completed_this_month"`
-	CompletedOnTime    int                  `json:"completed_on_time"`
-	Uncompleted        int                  `json:"uncompleted"`
-	Overdue            int                  `json:"overdue"`
-	WeekStart          string               `json:"week_start"`
-	WeekEnd            string               `json:"week_end"`
-	Month              string               `json:"month"`
-	CurrentMonth       string               `json:"current_month"`
-	WeekDays           []apiDailyCompletion `json:"week_days"`
-	MonthDays          []apiDailyCompletion `json:"month_days"`
+	TotalCompletedOnTime int                  `json:"total_completed_on_time"`
+	TotalUncompleted     int                  `json:"total_uncompleted"`
+	TotalOverdue         int                  `json:"total_overdue"`
+	CompletedThisWeek    int                  `json:"completed_this_week"`
+	CompletedThisMonth   int                  `json:"completed_this_month"`
+	PreviousMonthTotal   int                  `json:"previous_month_total"`
+	CompletedOnTime      int                  `json:"completed_on_time"`
+	CompletedLate        int                  `json:"completed_late"`
+	Uncompleted          int                  `json:"uncompleted"`
+	Overdue              int                  `json:"overdue"`
+	WeekStart            string               `json:"week_start"`
+	WeekEnd              string               `json:"week_end"`
+	Month                string               `json:"month"`
+	CurrentMonth         string               `json:"current_month"`
+	WeekDays             []apiDailyCompletion `json:"week_days"`
+	MonthDays            []apiDailyCompletion `json:"month_days"`
 }
 
 type apiDailyCompletion struct {
@@ -398,100 +263,113 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 		monthStart = time.Date(parsedMonth.Year(), parsedMonth.Month(), 1, 0, 0, 0, 0, b.config.Timezone)
 	}
 	monthEnd := monthStart.AddDate(0, 1, 0)
-	daysSinceMonday := (int(now.Weekday()) + 6) % 7
-	weekStart := time.Date(now.Year(), now.Month(), now.Day()-daysSinceMonday, 0, 0, 0, 0, b.config.Timezone)
-	weekEnd := weekStart.AddDate(0, 0, 7)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, b.config.Timezone)
+	weekStart := analyticsWeekStart(today)
+	weekEnd := weekStart.AddDate(0, 0, 7)
 	var result apiAnalytics
 	result.WeekStart = weekStart.Format("2006-01-02")
 	result.WeekEnd = weekEnd.AddDate(0, 0, -1).Format("2006-01-02")
 	result.Month = monthStart.Format("2006-01")
 	result.CurrentMonth = now.Format("2006-01")
-	err := b.db.QueryRowContext(r.Context(), `
-		SELECT
-			COUNT(*) FILTER (WHERE completed = FALSE),
-			COUNT(*) FILTER (WHERE completed = FALSE AND due_at < $2),
-			COUNT(*) FILTER (WHERE due_at >= $3 AND due_at < $4)
-		FROM (
-			SELECT COALESCE(s.is_completed, FALSE) AS completed, h.deadline AS due_at FROM homework h LEFT JOIN homework_status s ON s.homework_id = h.id WHERE h.chat_id = $1
-			UNION ALL
-			SELECT is_completed, event_at FROM calendar_events WHERE chat_id = $1
-		) all_tasks`, userID, today, monthStart, monthEnd).Scan(
-		&result.Uncompleted, &result.Overdue, &result.DueThisMonth)
+	rows, err := b.db.QueryContext(r.Context(), analyticsRecords+`
+		SELECT (completed_at AT TIME ZONE $2)::date,
+			COUNT(*) FILTER (WHERE completed), COUNT(*) FILTER (WHERE on_time),
+			COUNT(*) FILTER (WHERE NOT completed), COUNT(*) FILTER (WHERE overdue)
+		FROM records GROUP BY 1`, userID, b.config.Timezone.String(), today)
 	if err != nil {
 		log.Printf("get analytics: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
+	defer rows.Close()
+	counts := make(map[string]int)
+	onTimeCounts := make(map[string]int)
+	previousStart := monthStart.AddDate(0, -1, 0).Format("2006-01-02")
+	currentStart := monthStart.Format("2006-01-02")
+	for rows.Next() {
+		var date sql.NullTime
+		var done, onTime, unfinished, overdue int
+		if err := rows.Scan(&date, &done, &onTime, &unfinished, &overdue); err != nil {
+			log.Printf("scan analytics: %v", err)
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
+		result.TotalCompletedOnTime += onTime
+		result.Uncompleted += unfinished
+		result.Overdue += overdue
+		if date.Valid {
+			key := date.Time.Format("2006-01-02")
+			counts[key] = done
+			onTimeCounts[key] = onTime
+			if key >= previousStart && key < currentStart {
+				result.PreviousMonthTotal += done
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("read analytics: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	var openEvents, overdueEvents int
 	if err := b.db.QueryRowContext(r.Context(), `
-		SELECT COUNT(*)
-		FROM homework h
-		JOIN homework_status s ON s.homework_id = h.id
-		WHERE h.chat_id = $1 AND s.is_completed = TRUE AND s.completed_at IS NOT NULL
-		  AND (s.completed_at AT TIME ZONE $2)::date <= (h.deadline AT TIME ZONE $2)::date`,
-		userID, b.config.Timezone.String()).Scan(&result.CompletedOnTime); err != nil {
-		log.Printf("get on-time completion count: %v", err)
+		SELECT COUNT(*), COUNT(*) FILTER (WHERE event_at < $2)
+		FROM calendar_events WHERE chat_id = $1 AND NOT is_completed`, userID, now).Scan(&openEvents, &overdueEvents); err != nil {
+		log.Printf("get open event counts: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	weekCounts, err := b.completionCounts(r.Context(), userID, weekStart, weekEnd)
-	if err != nil {
-		log.Printf("get weekly completion counts: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	monthCounts, err := b.completionCounts(r.Context(), userID, monthStart, monthEnd)
-	if err != nil {
-		log.Printf("get monthly completion counts: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	result.WeekDays = make([]apiDailyCompletion, 0, 7)
-	for date := weekStart; date.Before(weekEnd); date = date.AddDate(0, 0, 1) {
-		key := date.Format("2006-01-02")
-		count := weekCounts[key]
-		result.WeekDays = append(result.WeekDays, apiDailyCompletion{Date: key, Count: count})
-		result.CompletedThisWeek += count
-	}
-	monthDays := monthEnd.Day()
-	result.MonthDays = make([]apiDailyCompletion, 0, monthDays)
-	for date := monthStart; date.Before(monthEnd); date = date.AddDate(0, 0, 1) {
-		key := date.Format("2006-01-02")
-		count := monthCounts[key]
-		result.MonthDays = append(result.MonthDays, apiDailyCompletion{Date: key, Count: count})
-		result.CompletedThisMonth += count
-	}
+	result.TotalUncompleted = result.Uncompleted + openEvents
+	result.TotalOverdue = result.Overdue + overdueEvents
+	result.WeekDays, result.CompletedThisWeek = dailyCompletions(weekStart, weekEnd, counts)
+	result.MonthDays, result.CompletedThisMonth, result.CompletedOnTime, result.CompletedLate = analyticsMonthCompletions(monthStart, monthEnd, counts, onTimeCounts)
 	writeJSON(w, result)
 }
 
-func (b *Bot) completionCounts(ctx context.Context, userID int64, from, to time.Time) (map[string]int, error) {
-	rows, err := b.db.QueryContext(ctx, `
-		SELECT TO_CHAR((completed_at AT TIME ZONE $4)::date, 'YYYY-MM-DD'), COUNT(*)
-		FROM (
-			SELECT s.completed_at FROM homework_status s JOIN homework h ON h.id = s.homework_id WHERE h.chat_id = $1 AND s.is_completed = TRUE
-			UNION ALL
-			SELECT completed_at FROM calendar_events WHERE chat_id = $1 AND is_completed = TRUE
-		) completed_items
-		WHERE completed_at >= $2 AND completed_at < $3
-		GROUP BY 1`, userID, from, to, b.config.Timezone.String())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	counts := make(map[string]int)
-	for rows.Next() {
-		var date string
-		var count int
-		if err := rows.Scan(&date, &count); err != nil {
-			return nil, err
-		}
-		counts[date] = count
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return counts, nil
+func analyticsWeekStart(today time.Time) time.Time {
+	daysSinceMonday := (int(today.Weekday()) + 6) % 7
+	return today.AddDate(0, 0, -daysSinceMonday)
 }
+
+func dailyCompletions(start, end time.Time, counts map[string]int) ([]apiDailyCompletion, int) {
+	var days []apiDailyCompletion
+	total := 0
+	for day := start; day.Before(end); day = day.AddDate(0, 0, 1) {
+		key := day.Format("2006-01-02")
+		days = append(days, apiDailyCompletion{Date: key, Count: counts[key]})
+		total += counts[key]
+	}
+	return days, total
+}
+
+// analyticsMonthCompletions partitions the selected month's completions by
+// whether their original deadline was met.
+func analyticsMonthCompletions(start, end time.Time, counts, onTimeCounts map[string]int) ([]apiDailyCompletion, int, int, int) {
+	days, total := dailyCompletions(start, end, counts)
+	onTime := 0
+	for _, day := range days {
+		onTime += onTimeCounts[day.Date]
+	}
+	return days, total, onTime, total - onTime
+}
+
+// Open tasks follow the To Do tabs. Calendar events contribute only when
+// completed, using their exact due time instead of the end of the day.
+const analyticsRecords = `
+	WITH records AS (
+		SELECT h.id, 'task' AS kind, h.subject, h.title, h.deadline,
+			COALESCE(s.is_completed, FALSE) AS completed,
+			CASE WHEN s.is_completed THEN s.completed_at END AS completed_at,
+			s.is_completed AND (s.completed_at AT TIME ZONE $2)::date <=
+				(COALESCE(s.completed_deadline, h.deadline) AT TIME ZONE $2)::date AS on_time,
+			NOT COALESCE(s.is_completed, FALSE) AND h.deadline < $3 AS overdue
+		FROM homework h LEFT JOIN homework_status s ON s.homework_id=h.id
+		WHERE h.chat_id=$1
+		UNION ALL
+		SELECT id, 'event', '', title, event_at, TRUE, completed_at,
+			completed_at <= COALESCE(completed_deadline, event_at), FALSE
+		FROM calendar_events WHERE chat_id=$1 AND is_completed
+	)`
 
 type apiCompletedItem struct {
 	ID          int64  `json:"id"`
@@ -499,77 +377,92 @@ type apiCompletedItem struct {
 	Title       string `json:"title"`
 	Subject     string `json:"subject,omitempty"`
 	Deadline    string `json:"deadline,omitempty"`
-	CompletedAt string `json:"completed_at"`
+	CompletedAt string `json:"completed_at,omitempty"`
 }
 
 func (b *Bot) handleAnalyticsDay(w http.ResponseWriter, r *http.Request, userID int64) {
+	b.analyticsItems(w, r, userID, "day")
+}
+
+func (b *Bot) handleAnalyticsItems(w http.ResponseWriter, r *http.Request, userID int64) {
+	b.analyticsItems(w, r, userID, r.URL.Query().Get("metric"))
+}
+
+func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int64, metric string) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	dateParam := strings.TrimSpace(r.URL.Query().Get("date"))
-	day, err := time.ParseInLocation("2006-01-02", dateParam, b.config.Timezone)
-	if err != nil || day.Format("2006-01-02") != dateParam {
-		http.Error(w, "date must be in YYYY-MM-DD format", http.StatusBadRequest)
+	loc := b.config.Timezone
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	args := []any{userID, loc.String(), today}
+	var filter string
+	switch metric {
+	case "week", "month", "day", "on_time", "late":
+		start := analyticsWeekStart(today)
+		end := start.AddDate(0, 0, 7)
+		if metric != "week" {
+			layout, value := "2006-01", r.URL.Query().Get("month")
+			if metric == "day" {
+				layout, value = "2006-01-02", r.URL.Query().Get("date")
+			}
+			if value == "" && (metric == "on_time" || metric == "late") {
+				value = now.Format("2006-01")
+			}
+			var err error
+			start, err = time.ParseInLocation(layout, value, loc)
+			if err != nil || start.Format(layout) != value {
+				http.Error(w, "invalid analytics period", http.StatusBadRequest)
+				return
+			}
+			end = start.AddDate(0, 1, 0)
+			if metric == "day" {
+				end = start.AddDate(0, 0, 1)
+			}
+		}
+		filter = "completed_at >= $4 AND completed_at < $5"
+		args = append(args, start, end)
+		if metric == "on_time" {
+			filter += " AND completed AND on_time"
+		} else if metric == "late" {
+			filter += " AND completed AND on_time IS NOT TRUE"
+		}
+	case "uncompleted":
+		filter = "NOT completed"
+	case "overdue":
+		filter = "overdue"
+	default:
+		http.Error(w, "invalid metric", http.StatusBadRequest)
 		return
 	}
-	end := day.AddDate(0, 0, 1)
-	items := make([]apiCompletedItem, 0)
-	rows, err := b.db.QueryContext(r.Context(), `
-		SELECT h.id, h.subject, h.title, h.deadline, s.completed_at
-		FROM homework h JOIN homework_status s ON s.homework_id = h.id
-		WHERE h.chat_id = $1 AND s.is_completed = TRUE AND s.completed_at >= $2 AND s.completed_at < $3
-		ORDER BY s.completed_at, h.id`, userID, day, end)
+	rows, err := b.db.QueryContext(r.Context(), analyticsRecords+`
+		SELECT id, kind, subject, title, deadline, completed_at FROM records
+		WHERE `+filter+` ORDER BY completed_at DESC NULLS LAST, deadline, id`, args...)
 	if err != nil {
-		log.Printf("get completed tasks for analytics day: %v", err)
+		log.Printf("get analytics items: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
+	defer rows.Close()
+	items := make([]apiCompletedItem, 0)
 	for rows.Next() {
 		var item apiCompletedItem
-		var deadline, completedAt time.Time
-		item.Kind = "task"
-		if err := rows.Scan(&item.ID, &item.Subject, &item.Title, &deadline, &completedAt); err != nil {
-			rows.Close()
-			log.Printf("scan completed task for analytics day: %v", err)
+		var deadline time.Time
+		var completed sql.NullTime
+		if err := rows.Scan(&item.ID, &item.Kind, &item.Subject, &item.Title, &deadline, &completed); err != nil {
+			log.Printf("scan analytics item: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
-		item.Deadline = deadline.In(b.config.Timezone).Format("2006-01-02")
-		item.CompletedAt = completedAt.In(b.config.Timezone).Format(time.RFC3339)
+		item.Deadline = deadline.In(loc).Format("2006-01-02")
+		if completed.Valid {
+			item.CompletedAt = completed.Time.In(loc).Format(time.RFC3339)
+		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
-		log.Printf("iterate completed tasks for analytics day: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	rows.Close()
-	eventRows, err := b.db.QueryContext(r.Context(), `
-		SELECT id, title, completed_at FROM calendar_events
-		WHERE chat_id = $1 AND is_completed = TRUE AND completed_at >= $2 AND completed_at < $3
-		ORDER BY completed_at, id`, userID, day, end)
-	if err != nil {
-		log.Printf("get completed events for analytics day: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	defer eventRows.Close()
-	for eventRows.Next() {
-		var item apiCompletedItem
-		var completedAt time.Time
-		item.Kind = "event"
-		if err := eventRows.Scan(&item.ID, &item.Title, &completedAt); err != nil {
-			log.Printf("scan completed event for analytics day: %v", err)
-			http.Error(w, "database error", http.StatusInternalServerError)
-			return
-		}
-		item.CompletedAt = completedAt.In(b.config.Timezone).Format(time.RFC3339)
-		items = append(items, item)
-	}
-	if err := eventRows.Err(); err != nil {
-		log.Printf("iterate completed events for analytics day: %v", err)
+		log.Printf("read analytics items: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
@@ -578,9 +471,21 @@ func (b *Bot) handleAnalyticsDay(w http.ResponseWriter, r *http.Request, userID 
 
 // apiSettings is the JSON shape for the mini app's reminder-time setting.
 type apiSettings struct {
+	AccountID     string   `json:"account_id,omitempty"`
 	ReminderTimes []string `json:"reminder_times"` // HH:MM, 24h
 	Language      string   `json:"language"`
 	DesignTheme   string   `json:"design_theme"`
+	LiquidAccent  string   `json:"liquid_accent"`
+	ColorScheme   string   `json:"color_scheme"`
+}
+
+func validLiquidAccent(value string) bool {
+	switch value {
+	case "blue", "purple", "pink", "red", "orange", "green", "teal", "graphite":
+		return true
+	default:
+		return false
+	}
 }
 
 func (b *Bot) handleSettings(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -598,16 +503,20 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 	var timesJSON string
 	var language string
 	var theme string
+	var accent string
+	var colorScheme string
 	err := b.db.QueryRowContext(r.Context(),
-		`SELECT array_to_json(reminder_times)::text, language, design_theme FROM user_settings WHERE chat_id = $1`, userID,
-	).Scan(&timesJSON, &language, &theme)
+		`SELECT array_to_json(reminder_times)::text, language, design_theme, liquid_accent, color_scheme FROM user_settings WHERE chat_id = $1`, userID,
+	).Scan(&timesJSON, &language, &theme, &accent, &colorScheme)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			log.Printf("get settings: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
-		timesJSON, language, theme = `["09:00:00"]`, telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "classic"
+		timesJSON, language, theme = `["09:00:00"]`, telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "liquid"
+		accent = "blue"
+		colorScheme = "system"
 	}
 	var dbTimes []string
 	if err := json.Unmarshal([]byte(timesJSON), &dbTimes); err != nil {
@@ -627,7 +536,7 @@ func (b *Bot) apiGetSettings(w http.ResponseWriter, r *http.Request, userID int6
 		}
 		dbTimes[i] = parsed.Format("15:04")
 	}
-	writeJSON(w, apiSettings{ReminderTimes: dbTimes, Language: language, DesignTheme: theme})
+	writeJSON(w, apiSettings{AccountID: strconv.FormatInt(userID, 10), ReminderTimes: dbTimes, Language: language, DesignTheme: theme, LiquidAccent: accent, ColorScheme: colorScheme})
 }
 
 func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -636,7 +545,8 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if len(req.ReminderTimes) == 0 || len(req.ReminderTimes) > 8 {
+	updateReminderTimes := req.ReminderTimes != nil
+	if updateReminderTimes && (len(req.ReminderTimes) == 0 || len(req.ReminderTimes) > 8) {
 		http.Error(w, "choose between 1 and 8 reminder times", http.StatusBadRequest)
 		return
 	}
@@ -656,28 +566,46 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		seenTimes[value] = true
 		times = append(times, value)
 	}
+	if !updateReminderTimes {
+		// Defaults apply only to new users; appearance updates preserve existing reminders.
+		times = []string{"09:00"}
+	}
 	req.Language = strings.TrimSpace(req.Language)
 	if req.Language != "" && !validLanguage(req.Language) {
 		http.Error(w, "unsupported language", http.StatusBadRequest)
 		return
 	}
 	req.DesignTheme = strings.TrimSpace(req.DesignTheme)
-	if req.DesignTheme != "" && req.DesignTheme != "classic" && req.DesignTheme != "neon" {
-		http.Error(w, "design_theme must be classic or neon", http.StatusBadRequest)
+	if req.DesignTheme != "" && req.DesignTheme != "classic" && req.DesignTheme != "liquid" {
+		http.Error(w, "design_theme must be classic or liquid", http.StatusBadRequest)
+		return
+	}
+	req.LiquidAccent = strings.TrimSpace(req.LiquidAccent)
+	if req.LiquidAccent != "" && !validLiquidAccent(req.LiquidAccent) {
+		http.Error(w, "unsupported liquid_accent", http.StatusBadRequest)
 		return
 	}
 	language := req.Language
+	req.ColorScheme = strings.TrimSpace(req.ColorScheme)
+	if req.ColorScheme != "" && req.ColorScheme != "system" && req.ColorScheme != "light" && req.ColorScheme != "dark" {
+		http.Error(w, "color_scheme must be system, light or dark", http.StatusBadRequest)
+		return
+	}
+	colorScheme := req.ColorScheme
 	theme := req.DesignTheme
-	if language == "" || theme == "" {
-		var currentLanguage, currentTheme string
-		err := b.db.QueryRowContext(r.Context(), `SELECT language, design_theme FROM user_settings WHERE chat_id = $1`, userID).Scan(&currentLanguage, &currentTheme)
+	accent := req.LiquidAccent
+	if language == "" || theme == "" || accent == "" || colorScheme == "" {
+		var currentLanguage, currentTheme, currentAccent, currentColorScheme string
+		err := b.db.QueryRowContext(r.Context(), `SELECT language, design_theme, liquid_accent, color_scheme FROM user_settings WHERE chat_id = $1`, userID).Scan(&currentLanguage, &currentTheme, &currentAccent, &currentColorScheme)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			log.Printf("get settings before update: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
 		}
 		if errors.Is(err, sql.ErrNoRows) {
-			currentLanguage, currentTheme = telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "classic"
+			currentLanguage, currentTheme = telegramLanguageFromInitData(r.Header.Get("X-Telegram-Init-Data")), "liquid"
+			currentAccent = "blue"
+			currentColorScheme = "system"
 		}
 		if language == "" {
 			language = currentLanguage
@@ -685,21 +613,28 @@ func (b *Bot) apiPutSettings(w http.ResponseWriter, r *http.Request, userID int6
 		if theme == "" {
 			theme = currentTheme
 		}
+		if accent == "" {
+			accent = currentAccent
+		}
+		if colorScheme == "" {
+			colorScheme = currentColorScheme
+		}
 	}
 	_, err := b.db.ExecContext(r.Context(), `
-		INSERT INTO user_settings (chat_id, reminder_hour, reminder_minute, reminder_times, language, design_theme, updated_at)
-		VALUES ($1, $2, $3, string_to_array($4, ',')::time[], $5, $6, now())
+		INSERT INTO user_settings (chat_id, reminder_hour, reminder_minute, reminder_times, language, design_theme, liquid_accent, color_scheme, updated_at)
+		VALUES ($1, $2, $3, string_to_array($4, ',')::time[], $5, $6, $7, $8, now())
 		ON CONFLICT (chat_id) DO UPDATE SET
-			reminder_hour = $2, reminder_minute = $3,
-			reminder_times = string_to_array($4, ',')::time[],
-			language = $5, design_theme = $6, updated_at = now()`,
-		userID, mustParseClock(times[0]), mustParseClockMinute(times[0]), strings.Join(times, ","), language, theme)
+			reminder_hour = CASE WHEN $9 THEN $2 ELSE user_settings.reminder_hour END,
+			reminder_minute = CASE WHEN $9 THEN $3 ELSE user_settings.reminder_minute END,
+			reminder_times = CASE WHEN $9 THEN string_to_array($4, ',')::time[] ELSE user_settings.reminder_times END,
+			language = $5, design_theme = $6, liquid_accent = $7, color_scheme = $8, updated_at = now()`,
+		userID, mustParseClock(times[0]), mustParseClockMinute(times[0]), strings.Join(times, ","), language, theme, accent, colorScheme, updateReminderTimes)
 	if err != nil {
 		log.Printf("put settings: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, apiSettings{ReminderTimes: times, Language: language, DesignTheme: theme})
+	b.apiGetSettings(w, r, userID)
 }
 
 // telegramLanguageFromInitData reads the locale from Telegram's authenticated
@@ -766,7 +701,7 @@ func (b *Bot) setMenuButton(ctx context.Context) error {
 	payload := struct {
 		MenuButton menuButton `json:"menu_button"`
 	}{
-		MenuButton: menuButton{Type: "web_app", Text: "Задания", WebApp: &webAppInfo{URL: b.config.MiniAppURL}},
+		MenuButton: menuButton{Type: "web_app", Text: "ToDoUniversity", WebApp: &webAppInfo{URL: b.config.MiniAppURL}},
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -808,6 +743,9 @@ func (b *Bot) sendWebAppButton(ctx context.Context, chatID int64, text, buttonTe
 	if err != nil {
 		return err
 	}
+	return b.sendKeyboard(ctx, chatID, text, string(markup))
+}
+func (b *Bot) sendKeyboard(ctx context.Context, chatID int64, text, markup string) error {
 	endpoint := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", b.config.TelegramBotToken)
 	form := url.Values{"chat_id": {fmt.Sprint(chatID)}, "text": {text}, "reply_markup": {string(markup)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
@@ -824,4 +762,39 @@ func (b *Bot) sendWebAppButton(ctx context.Context, chatID int64, text, buttonTe
 		return fmt.Errorf("telegram status: %s", resp.Status)
 	}
 	return nil
+}
+
+func (b *Bot) handleCalendarOrder(w http.ResponseWriter, r *http.Request, userID int64) {
+	switch r.Method {
+	case http.MethodGet:
+		var orders string
+		err := b.db.QueryRowContext(r.Context(), `SELECT COALESCE(jsonb_object_agg(to_char(day,'YYYY-MM-DD'),keys),'{}') FROM calendar_day_order WHERE chat_id=$1`, userID).Scan(&orders)
+		if err != nil {
+			http.Error(w, "load order failed", 500)
+			return
+		}
+		writeJSON(w, json.RawMessage(orders))
+	case http.MethodPut:
+		var req struct {
+			Day  string
+			Keys []string
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil || req.Keys == nil {
+			http.Error(w, "invalid order", 400)
+			return
+		}
+		if _, err := time.Parse("2006-01-02", req.Day); err != nil {
+			http.Error(w, "invalid day", 400)
+			return
+		}
+		keys, _ := json.Marshal(req.Keys)
+		_, err := b.db.ExecContext(r.Context(), `INSERT INTO calendar_day_order(chat_id,day,keys) VALUES($1,$2,$3) ON CONFLICT(chat_id,day) DO UPDATE SET keys=excluded.keys`, userID, req.Day, string(keys))
+		if err != nil {
+			http.Error(w, "save order failed", 500)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
 }

@@ -14,7 +14,7 @@ type AuthAccount struct {
 }
 
 type AuthRepository interface {
-	Create(context.Context, string, string) (int64, error)
+	Create(context.Context, string, string, string) (int64, error)
 	FindByEmail(context.Context, string) (AuthAccount, error)
 	SaveRefresh(context.Context, []byte, int64, time.Time) error
 	RotateRefresh(context.Context, []byte, []byte, time.Time) (int64, error)
