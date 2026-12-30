@@ -362,6 +362,7 @@ func validateInitData(initData, botToken string) (int64, error) {
 }
 
 type apiAnalytics struct {
+	DueThisMonth       int                  `json:"due_this_month"`
 	CompletedThisWeek  int                  `json:"completed_this_week"`
 	CompletedThisMonth int                  `json:"completed_this_month"`
 	CompletedOnTime    int                  `json:"completed_on_time"`
@@ -409,13 +410,14 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 	err := b.db.QueryRowContext(r.Context(), `
 		SELECT
 			COUNT(*) FILTER (WHERE completed = FALSE),
-			COUNT(*) FILTER (WHERE completed = FALSE AND due_at < $2)
+			COUNT(*) FILTER (WHERE completed = FALSE AND due_at < $2),
+			COUNT(*) FILTER (WHERE due_at >= $3 AND due_at < $4)
 		FROM (
 			SELECT COALESCE(s.is_completed, FALSE) AS completed, h.deadline AS due_at FROM homework h LEFT JOIN homework_status s ON s.homework_id = h.id WHERE h.chat_id = $1
 			UNION ALL
 			SELECT is_completed, event_at FROM calendar_events WHERE chat_id = $1
-		) all_tasks`, userID, today).Scan(
-		&result.Uncompleted, &result.Overdue)
+		) all_tasks`, userID, today, monthStart, monthEnd).Scan(
+		&result.Uncompleted, &result.Overdue, &result.DueThisMonth)
 	if err != nil {
 		log.Printf("get analytics: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)

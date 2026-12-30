@@ -144,7 +144,10 @@
     <p id="week-range" class="week-range"></p>
     <div class="analytics-grid">
       <article class="stat-card"><span data-i18n="doneThisWeek">Сделано за неделю</span><strong id="stat-completed">0</strong></article>
-      <article class="stat-card stat-card--month"><span data-i18n="doneThisMonth">Сделано за месяц</span><strong id="stat-month-completed">0</strong></article>
+      <article class="stat-card stat-card--month"><span data-i18n="doneThisMonth">Сделано за месяц</span><div class="month-progress">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle id="month-progress-fill" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 32 32)"/></svg>
+        <strong id="stat-month-completed">0/0</strong>
+      </div></article>
       <article class="stat-card"><span data-i18n="doneOnTime">Выполнено в срок</span><strong id="stat-on-time">0</strong></article>
       <article class="stat-card"><span data-i18n="uncompletedTotal">Несделано всего</span><strong id="stat-uncompleted">0</strong></article>
       <article class="stat-card stat-card--overdue"><span data-i18n="overdueTotal">Просрочено</span><strong id="stat-overdue">0</strong></article>

@@ -922,7 +922,11 @@
   function renderAnalytics(data) {
     analyticsData = data;
     statCompletedEl.textContent = data.completed_this_week || 0;
-    statMonthCompletedEl.textContent = data.completed_this_month || 0;
+    const completed = data.completed_this_month || 0;
+    const due = data.due_this_month || 0;
+    statMonthCompletedEl.textContent = completed + "/" + due;
+    const progress = due > 0 ? Math.min(completed / due, 1) : 0;
+    document.getElementById("month-progress-fill").setAttribute("stroke-dashoffset", 100 * (1 - progress));
     statOnTimeEl.textContent = data.completed_on_time || 0;
     statUncompletedEl.textContent = data.uncompleted || 0;
     statOverdueEl.textContent = data.overdue || 0;
