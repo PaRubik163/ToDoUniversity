@@ -270,12 +270,12 @@
   const monthProgressEl = document.getElementById("month-progress");
   const monthProgressCountEl = document.getElementById("month-progress-count");
   const analyticsLabels = {
-    ru: { monthProgress: "К прошлому месяцу", emptyMetric: "В этом списке нет заданий." },
-    en: { monthProgress: "Vs. last month", emptyMetric: "No tasks in this list." },
-    zh: { monthProgress: "与上月相比", emptyMetric: "此列表中没有任务。" },
-    es: { monthProgress: "Frente al mes anterior", emptyMetric: "No hay tareas en esta lista." },
-    ar: { monthProgress: "مقارنة بالشهر السابق", emptyMetric: "لا توجد مهام في هذه القائمة." },
-    hy: { monthProgress: "Նախորդ ամսվա համեմատ", emptyMetric: "Այս ցանկում առաջադրանքներ չկան։" }
+    ru: { analyticsOnTime: "В срок за месяц", analyticsLate: "С опозданием за месяц", analyticsOpen: "Несделанные To Do (всего)", analyticsOverdue: "Просроченные To Do", monthProgress: "К прошлому месяцу", emptyMetric: "В этом списке нет заданий." },
+    en: { analyticsOnTime: "On time this month", analyticsLate: "Completed late this month", analyticsOpen: "Open To Do tasks (total)", analyticsOverdue: "Overdue To Do tasks", monthProgress: "Vs. last month", emptyMetric: "No tasks in this list." },
+    zh: { analyticsOnTime: "本月按时完成", analyticsLate: "本月逾期完成", analyticsOpen: "待办任务总数", analyticsOverdue: "逾期待办任务", monthProgress: "与上月相比", emptyMetric: "此列表中没有任务。" },
+    es: { analyticsOnTime: "A tiempo este mes", analyticsLate: "Completadas tarde este mes", analyticsOpen: "Tareas pendientes (total)", analyticsOverdue: "Tareas pendientes vencidas", monthProgress: "Frente al mes anterior", emptyMetric: "No hay tareas en esta lista." },
+    ar: { analyticsOnTime: "المنجزة في الموعد هذا الشهر", analyticsLate: "المنجزة متأخرة هذا الشهر", analyticsOpen: "مهام قائمة المهام المفتوحة (الإجمالي)", analyticsOverdue: "مهام قائمة المهام المتأخرة", monthProgress: "مقارنة بالشهر السابق", emptyMetric: "لا توجد مهام في هذه القائمة." },
+    hy: { analyticsOnTime: "Այս ամիս ժամանակին կատարված", analyticsLate: "Այս ամիս ուշ կատարված", analyticsOpen: "Չկատարված To Do առաջադրանքներ (ընդամենը)", analyticsOverdue: "Ժամկետանց To Do առաջադրանքներ", monthProgress: "Նախորդ ամսվա համեմատ", emptyMetric: "Այս ցանկում առաջադրանքներ չկան։" }
   };
   Object.keys(analyticsLabels).forEach(function (locale) {
     Object.assign(translations[locale], analyticsLabels[locale]);
@@ -304,6 +304,7 @@
   const weekRangeEl = document.getElementById("week-range");
   const statCompletedEl = document.getElementById("stat-completed");
   const statOnTimeEl = document.getElementById("stat-on-time");
+  const statLateEl = document.getElementById("stat-late");
   const statUncompletedEl = document.getElementById("stat-uncompleted");
   const statOverdueEl = document.getElementById("stat-overdue");
   const monthPickerEl = document.getElementById("month-picker");
@@ -1563,6 +1564,7 @@
     monthProgressEl.style.setProperty("--progress", (progress * 100) + "%");
     monthProgressEl.dataset.level = progress >= 1 ? "done" : progress >= .5 ? "half" : "low";
     statOnTimeEl.textContent = data.completed_on_time || 0;
+    statLateEl.textContent = data.completed_late || 0;
     statUncompletedEl.textContent = data.uncompleted || 0;
     statOverdueEl.textContent = data.overdue || 0;
     weekRangeEl.textContent = t("weekRange", { from: formatDate(data.week_start), to: formatDate(data.week_end) });
