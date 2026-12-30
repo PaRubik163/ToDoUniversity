@@ -18,7 +18,7 @@ func TestAnalyticsListsAndPreviousMonth(t *testing.T) {
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO calendar_events (chat_id, title, event_at, is_completed, completed_at)
 		SELECT 42, 'Class', $1::timestamptz + n * interval '1 day', false, NULL
-		FROM generate_series(1,22) n
+		FROM generate_series(-1,20) n
 		UNION ALL
 		SELECT 42, 'Finished', $2::timestamptz, true, $2::timestamptz
 		FROM generate_series(1,67)
@@ -68,7 +68,7 @@ func TestAnalyticsListsAndPreviousMonth(t *testing.T) {
 		t.Fatal(err)
 	}
 	data = summary(start.Format("2006-01"))
-	if data.Uncompleted != 2 || data.Overdue != 1 {
+	if data.Uncompleted != 2 || data.Overdue != 1 || data.TotalUncompleted != 24 || data.TotalOverdue != 3 {
 		t.Fatalf("open tasks: %d, overdue: %d", data.Uncompleted, data.Overdue)
 	}
 	previous := summary(start.AddDate(0, -1, 0).Format("2006-01"))
@@ -79,6 +79,7 @@ func TestAnalyticsListsAndPreviousMonth(t *testing.T) {
 	for _, data := range []apiAnalytics{data, previous} {
 		for metric, count := range map[string]int{
 			"week": data.CompletedThisWeek, "month": data.CompletedThisMonth, "on_time": data.CompletedOnTime, "late": data.CompletedLate,
+			"total_uncompleted": data.TotalUncompleted, "total_overdue": data.TotalOverdue,
 			"uncompleted": data.Uncompleted, "overdue": data.Overdue,
 		} {
 			w := httptest.NewRecorder()

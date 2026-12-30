@@ -2,7 +2,7 @@
   "use strict";
 
   const translations = {
-    ru: { monthProgress: "К прошлому месяцу",
+    ru: { emptyMetric: "В этом списке нет заданий.", monthProgress: "К прошлому месяцу",
       appTitle: "Задания", settingsAria: "Настройки", addTaskAria: "Добавить задание",
       settingsTitle: "Настройки", reminderDaysLabel: "Напоминать за", days14: "14 дней", days7: "7 дней", days3: "3 дня", days1: "1 день",
       reminderTimesLabel: "Время напоминаний каждый день", addReminderTime: "Добавить время", removeReminderTime: "Удалить время", languageLabel: "Язык",
@@ -31,7 +31,7 @@
       chartCount: "{date}: {count}", dayTasksTitle: "Выполнено {date}", noDayTasks: "В этот день ничего не выполнено.", completedTask: "Задание", completedEvent: "Событие", restoreTask: "Вернуть в несделанные", eventHourUnit: "\u0447\u0430\u0441.",
       calendar: "Календарь", newEvent: "\u041d\u043e\u0432\u043e\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u0435", editEvent: "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u043e\u0431\u044b\u0442\u0438\u0435", eventTitle: "\u0421\u043e\u0431\u044b\u0442\u0438\u0435", eventDateTime: "\u0414\u0430\u0442\u0430 \u0438 \u0432\u0440\u0435\u043c\u044f", remindHours: "\u041d\u0430\u043f\u043e\u043c\u043d\u0438\u0442\u044c \u0437\u0430 (\u0447\u0430\u0441\u043e\u0432)", eventsForDay: "\u0421\u043e\u0431\u044b\u0442\u0438\u044f \u0434\u043d\u044f", addEvent: "+ \u0421\u043e\u0431\u044b\u0442\u0438\u0435", noEvents: "\u041d\u0430 \u044d\u0442\u0443 \u0434\u0430\u0442\u0443 \u0441\u043e\u0431\u044b\u0442\u0438\u0439 \u043d\u0435\u0442.", eventDelete: "\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u044d\u0442\u043e \u0441\u043e\u0431\u044b\u0442\u0438\u0435?", eventError: "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c: ", eventDone: "\u0413\u043e\u0442\u043e\u0432\u043e", eventUndo: "\u0412\u0435\u0440\u043d\u0443\u0442\u044c", noReminder: "\u0411\u0435\u0437 \u043d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f"
     },
-    en: { monthProgress: "Vs. last month",
+    en: { emptyMetric: "No tasks in this list.", monthProgress: "Vs. last month",
       appTitle: "Tasks", settingsAria: "Settings", addTaskAria: "Add task",
       settingsTitle: "Settings", reminderDaysLabel: "Remind me", days14: "14 days before", days7: "7 days before", days3: "3 days before", days1: "1 day before",
       reminderTimesLabel: "Reminder times each day", addReminderTime: "Add time", removeReminderTime: "Remove time", languageLabel: "Language",
@@ -59,7 +59,7 @@
       weekChartAria: "Tasks completed this week", monthChartAria: "Tasks completed in selected month",
       chartCount: "{date}: {count}", dayTasksTitle: "Completed {date}", noDayTasks: "Nothing was completed on this day.", completedTask: "Task", completedEvent: "Event", restoreTask: "Move back to to do", eventHourUnit: "h", calendar: "Calendar", newEvent: "New event", editEvent: "Edit event", eventTitle: "Event", eventDateTime: "Date and time", remindHours: "Remind me (hours before)", eventsForDay: "Events for this day", addEvent: "+ Event", noEvents: "No events on this date.", eventDelete: "Delete this event?", eventError: "Could not save event: ", eventDone: "Done", eventUndo: "Undo", noReminder: "No reminder"
     },
-    zh: { monthProgress: "与上月相比",
+    zh: { emptyMetric: "此列表中没有任务。", monthProgress: "与上月相比",
       appTitle: "任务", settingsAria: "设置", addTaskAria: "添加任务", settingsTitle: "设置", reminderDaysLabel: "提前提醒",
       days14: "提前14天", days7: "提前7天", days3: "提前3天", days1: "提前1天", reminderTimesLabel: "每日提醒时间",
       addReminderTime: "添加时间", removeReminderTime: "删除时间", languageLabel: "语言", designLabel: "外观", designClassic: "经典",
@@ -75,7 +75,7 @@
       dayUnit: "天", dayUnitOne: "天", dayUnitFew: "天", weekRange: "本周：{from} — {to}", monthGraphTitle: "每日完成情况 — {month}",
       weekChartAria: "本周完成的任务", monthChartAria: "所选月份完成的任务", chartCount: "{date}：{count}"
     },
-    es: { monthProgress: "Frente al mes anterior",
+    es: { emptyMetric: "No hay tareas en esta lista.", monthProgress: "Frente al mes anterior",
       appTitle: "Tareas", settingsAria: "Ajustes", addTaskAria: "Añadir tarea", settingsTitle: "Ajustes", reminderDaysLabel: "Avisar con",
       days14: "14 días antes", days7: "7 días antes", days3: "3 días antes", days1: "1 día antes", reminderTimesLabel: "Hora diaria de los avisos",
       addReminderTime: "Añadir hora", removeReminderTime: "Quitar hora", languageLabel: "Idioma", designLabel: "Apariencia", designClassic: "Clásico",
@@ -91,7 +91,7 @@
       dayUnit: "días", dayUnitOne: "día", dayUnitFew: "días", weekRange: "Semana: {from} — {to}", monthGraphTitle: "Tareas completadas por día — {month}",
       weekChartAria: "Tareas completadas esta semana", monthChartAria: "Tareas completadas en el mes seleccionado", chartCount: "{date}: {count}"
     },
-    ar: { monthProgress: "مقارنة بالشهر السابق",
+    ar: { emptyMetric: "لا توجد مهام في هذه القائمة.", monthProgress: "مقارنة بالشهر السابق",
       appTitle: "المهام", settingsAria: "الإعدادات", addTaskAria: "إضافة مهمة", settingsTitle: "الإعدادات", reminderDaysLabel: "التذكير قبل",
       days14: "قبل 14 يومًا", days7: "قبل 7 أيام", days3: "قبل 3 أيام", days1: "قبل يوم", reminderTimesLabel: "وقت التذكير اليومي",
       addReminderTime: "إضافة وقت", removeReminderTime: "حذف الوقت", languageLabel: "اللغة", designLabel: "المظهر", designClassic: "كلاسيكي",
@@ -107,7 +107,7 @@
       dayUnit: "أيام", dayUnitOne: "يوم", dayUnitFew: "أيام", weekRange: "الأسبوع: {from} — {to}", monthGraphTitle: "المهام المكتملة يوميًا — {month}",
       weekChartAria: "المهام المكتملة هذا الأسبوع", monthChartAria: "المهام المكتملة في الشهر المحدد", chartCount: "{date}: {count}"
     },
-    hy: { monthProgress: "Նախորդ ամսվա համեմատ",
+    hy: { emptyMetric: "Այս ցանկում առաջադրանքներ չկան։", monthProgress: "Նախորդ ամսվա համեմատ",
       appTitle: "Առաջադրանքներ", settingsAria: "Կարգավորումներ", addTaskAria: "Ավելացնել առաջադրանք", settingsTitle: "Կարգավորումներ", reminderDaysLabel: "Հիշեցնել առաջ",
       days14: "14 օր առաջ", days7: "7 օր առաջ", days3: "3 օր առաջ", days1: "1 օր առաջ", reminderTimesLabel: "Ամենօրյա հիշեցման ժամերը",
       addReminderTime: "Ավելացնել ժամ", removeReminderTime: "Հեռացնել ժամը", languageLabel: "Լեզու", designLabel: "Տեսք", designClassic: "Դասական",
@@ -307,6 +307,16 @@
   const analyticsDayListEl = document.getElementById("analytics-day-list");
   const analyticsDayEmptyEl = document.getElementById("analytics-day-empty");
   document.getElementById("analytics-day-close").addEventListener("click", function () { analyticsDayDialogEl.close(); });
+  let analyticsListRequest = 0;
+  analyticsEl.querySelectorAll("[data-metric]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (!analyticsData) return;
+      const metric = button.dataset.metric;
+      const title = metric === "month" ? formatMonth(analyticsData.month) : t(button.querySelector("[data-i18n]").dataset.i18n);
+      const path = "/api/analytics/items?metric=" + metric + "&month=" + encodeURIComponent(analyticsData.month);
+      loadAnalyticsList(path, title);
+    });
+  });
   analyticsDayDialogEl.addEventListener("click", function (event) { if (event.target === analyticsDayDialogEl) analyticsDayDialogEl.close(); });
 
   const formEl = document.getElementById("add-form");
@@ -1552,7 +1562,6 @@
     monthChartTitleEl.textContent = t("monthGraphTitle", { month: formatMonth(data.month) });
     renderLineChart(weekChartEl, data.week_days || [], true);
     renderLineChart(monthChartEl, data.month_days || [], false);
-    if (analyticsDayDialogEl.open) analyticsDayDialogEl.close();
   }
 
   function fetchAnalytics() {
@@ -1681,29 +1690,49 @@
   }
 
   function loadAnalyticsDay(date) {
-    apiFetch("/api/analytics/day?date=" + encodeURIComponent(date)).then(function (items) {
-      analyticsDayTitleEl.textContent = t("dayTasksTitle", { date: formatDate(date) });
-      analyticsDayListEl.replaceChildren();
+    loadAnalyticsList("/api/analytics/day?date=" + encodeURIComponent(date), t("dayTasksTitle", { date: formatDate(date) }));
+  }
+
+  function loadAnalyticsList(path, heading) {
+    const request = ++analyticsListRequest;
+    analyticsDayTitleEl.textContent = heading;
+    analyticsDayListEl.replaceChildren();
+    analyticsDayEmptyEl.textContent = t("loading");
+    analyticsDayEmptyEl.classList.remove("hidden");
+    if (!analyticsDayDialogEl.open) analyticsDayDialogEl.showModal();
+    analyticsDayDialogEl.scrollTop = 0;
+    apiFetch(path).then(function (items) {
+      if (request !== analyticsListRequest || !analyticsDayDialogEl.open) return;
+      analyticsDayTitleEl.textContent = heading + " · " + items.length;
       analyticsDayEmptyEl.classList.toggle("hidden", items.length > 0);
-      analyticsDayEmptyEl.textContent = t("noDayTasks");
+      analyticsDayEmptyEl.textContent = t(path.includes("/day?") ? "noDayTasks" : "emptyMetric");
       items.forEach(function (item) {
         const li = document.createElement("li"); li.className = "item";
         const body = document.createElement("div"); body.className = "item-body";
         const title = document.createElement("p"); title.className = "item-title"; title.textContent = item.title;
         const meta = document.createElement("p"); meta.className = "item-completed";
-        meta.textContent = t(item.kind === "event" ? "completedEvent" : "completedTask") + " · " + new Date(item.completed_at).toLocaleTimeString(languageLocale(), { hour: "2-digit", minute: "2-digit" });
+        meta.textContent = item.completed_at
+          ? t(item.kind === "event" ? "completedEvent" : "completedTask") + " · " + formatDate(item.completed_at.slice(0, 10)) + " " + item.completed_at.slice(11, 16)
+          : t("deadline") + " · " + formatDate(item.deadline);
         body.append(title, meta);
         if (item.subject) { const subject = document.createElement("p"); subject.className = "item-subject"; subject.textContent = item.subject; body.insertBefore(subject, title); }
+        li.appendChild(body);
+        analyticsDayListEl.appendChild(li);
+        if (!item.completed_at) return;
         const actions = document.createElement("div"); actions.className = "item-actions";
         const undo = document.createElement("button"); undo.type = "button"; undo.className = "icon-action complete-button is-completed"; undo.textContent = "↶"; undo.setAttribute("aria-label", t("restoreTask"));
         undo.addEventListener("click", function () {
           const url = item.kind === "event" ? "/api/events/" + item.id + "/status" : "/api/homework/" + item.id + "/status";
-          apiFetch(url, { method: "PUT", body: JSON.stringify({ completed: false }) }).then(function () { loadHomework(); return loadAnalytics(); }).then(function () { loadAnalyticsDay(date); }).catch(function (err) { setStatus(t("statusError") + err.message); });
+          undo.disabled = true;
+          apiFetch(url, { method: "PUT", body: JSON.stringify({ completed: false }) }).then(loadHomework).then(function () {
+            if (request === analyticsListRequest && analyticsDayDialogEl.open) loadAnalyticsList(path, heading);
+          }).catch(function (err) { undo.disabled = false; setStatus(t("statusError") + err.message); });
         });
-        actions.appendChild(undo); li.append(body, actions); analyticsDayListEl.appendChild(li);
+        actions.appendChild(undo); li.appendChild(actions);
       });
-      if (!analyticsDayDialogEl.open) analyticsDayDialogEl.showModal();
-    }).catch(function (err) { setStatus(t("loadAnalyticsError") + err.message); });
+    }).catch(function (err) {
+      if (request === analyticsListRequest) analyticsDayEmptyEl.textContent = t("loadAnalyticsError") + err.message;
+    });
   }
 
   function renderItem(item) {

@@ -448,6 +448,10 @@ body[data-theme="classic"][data-color-scheme="dark"] .calendar-date.selected { b
 
 .analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .stat-card {
+  min-width: 0;
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
   display: flex;
   min-height: 92px;
   flex-direction: column;

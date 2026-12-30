@@ -169,14 +169,14 @@
     </div>
     <p id="week-range" class="week-range"></p>
     <div class="analytics-grid">
-      <article class="stat-card"><span data-i18n="doneThisWeek">Сделано за неделю</span><strong id="stat-completed">0</strong></article>
-      <article class="stat-card stat-card--month"><span data-i18n="doneThisMonth">Сделано за месяц</span><span id="month-progress" class="month-progress">
+      <button type="button" class="stat-card" data-metric="week" aria-haspopup="dialog"><span data-i18n="doneThisWeek">Сделано за неделю</span><strong id="stat-completed">0</strong></button>
+      <button type="button" class="stat-card stat-card--month" data-metric="month" aria-haspopup="dialog"><span data-i18n="doneThisMonth">Сделано за месяц</span><span id="month-progress" class="month-progress">
           <strong id="month-progress-count">0/0</strong>
           <span class="visually-hidden" data-i18n="monthProgress">К прошлому месяцу</span>
-        </span></article>
-      <article class="stat-card"><span data-i18n="doneOnTime">В срок за месяц</span><strong id="stat-on-time">0</strong></article>
-      <article class="stat-card"><span data-i18n="uncompletedTotal">Несделано всего</span><strong id="stat-uncompleted">0</strong></article>
-      <article class="stat-card stat-card--overdue"><span data-i18n="overdueTotal">Просрочено</span><strong id="stat-overdue">0</strong></article>
+        </span></button>
+      <button type="button" class="stat-card" data-metric="on_time" aria-haspopup="dialog"><span data-i18n="doneOnTime">В срок за месяц</span><strong id="stat-on-time">0</strong></button>
+      <button type="button" class="stat-card" data-metric="total_uncompleted" aria-haspopup="dialog"><span data-i18n="uncompletedTotal">Несделано всего</span><strong id="stat-uncompleted">0</strong></button>
+      <button type="button" class="stat-card stat-card--overdue" data-metric="total_overdue" aria-haspopup="dialog"><span data-i18n="overdueTotal">Просрочено</span><strong id="stat-overdue">0</strong></button>
     </div>
     <section class="chart-panel">
       <h2 data-i18n="currentWeek">Текущая неделя</h2>

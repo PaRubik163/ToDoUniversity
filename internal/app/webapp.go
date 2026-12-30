@@ -274,8 +274,9 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 	rows, err := b.db.QueryContext(r.Context(), analyticsRecords+`
 		SELECT (completed_at AT TIME ZONE $2)::date,
 			COUNT(*) FILTER (WHERE completed), COUNT(*) FILTER (WHERE on_time),
+			COUNT(*) FILTER (WHERE NOT completed AND kind = 'task'), COUNT(*) FILTER (WHERE overdue AND kind = 'task'),
 			COUNT(*) FILTER (WHERE NOT completed), COUNT(*) FILTER (WHERE overdue)
-		FROM records GROUP BY 1`, userID, b.config.Timezone.String(), today)
+		FROM records GROUP BY 1`, userID, b.config.Timezone.String(), today, now)
 	if err != nil {
 		log.Printf("get analytics: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
@@ -288,8 +289,8 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 	currentStart := monthStart.Format("2006-01-02")
 	for rows.Next() {
 		var date sql.NullTime
-		var done, onTime, unfinished, overdue int
-		if err := rows.Scan(&date, &done, &onTime, &unfinished, &overdue); err != nil {
+		var done, onTime, unfinished, overdue, totalOpen, totalOverdue int
+		if err := rows.Scan(&date, &done, &onTime, &unfinished, &overdue, &totalOpen, &totalOverdue); err != nil {
 			log.Printf("scan analytics: %v", err)
 			http.Error(w, "database error", http.StatusInternalServerError)
 			return
@@ -297,6 +298,8 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 		result.TotalCompletedOnTime += onTime
 		result.Uncompleted += unfinished
 		result.Overdue += overdue
+		result.TotalUncompleted += totalOpen
+		result.TotalOverdue += totalOverdue
 		if date.Valid {
 			key := date.Time.Format("2006-01-02")
 			counts[key] = done
@@ -311,16 +314,6 @@ func (b *Bot) handleAnalytics(w http.ResponseWriter, r *http.Request, userID int
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	var openEvents, overdueEvents int
-	if err := b.db.QueryRowContext(r.Context(), `
-		SELECT COUNT(*), COUNT(*) FILTER (WHERE event_at < $2)
-		FROM calendar_events WHERE chat_id = $1 AND NOT is_completed`, userID, now).Scan(&openEvents, &overdueEvents); err != nil {
-		log.Printf("get open event counts: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-	result.TotalUncompleted = result.Uncompleted + openEvents
-	result.TotalOverdue = result.Overdue + overdueEvents
 	result.WeekDays, result.CompletedThisWeek = dailyCompletions(weekStart, weekEnd, counts)
 	result.MonthDays, result.CompletedThisMonth, result.CompletedOnTime, result.CompletedLate = analyticsMonthCompletions(monthStart, monthEnd, counts, onTimeCounts)
 	writeJSON(w, result)
@@ -353,8 +346,7 @@ func analyticsMonthCompletions(start, end time.Time, counts, onTimeCounts map[st
 	return days, total, onTime, total - onTime
 }
 
-// Open tasks follow the To Do tabs. Calendar events contribute only when
-// completed, using their exact due time instead of the end of the day.
+// Homework becomes overdue at midnight after its deadline, events at their scheduled time.
 const analyticsRecords = `
 	WITH records AS (
 		SELECT h.id, 'task' AS kind, h.subject, h.title, h.deadline,
@@ -366,9 +358,10 @@ const analyticsRecords = `
 		FROM homework h LEFT JOIN homework_status s ON s.homework_id=h.id
 		WHERE h.chat_id=$1
 		UNION ALL
-		SELECT id, 'event', '', title, event_at, TRUE, completed_at,
-			completed_at <= COALESCE(completed_deadline, event_at), FALSE
-		FROM calendar_events WHERE chat_id=$1 AND is_completed
+		SELECT id, 'event', '', title, event_at, is_completed, CASE WHEN is_completed THEN completed_at END,
+			is_completed AND completed_at <= COALESCE(completed_deadline, event_at),
+			NOT is_completed AND event_at < $4
+		FROM calendar_events WHERE chat_id=$1
 	)`
 
 type apiCompletedItem struct {
@@ -396,7 +389,7 @@ func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int6
 	loc := b.config.Timezone
 	now := time.Now().In(loc)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	args := []any{userID, loc.String(), today}
+	args := []any{userID, loc.String(), today, now}
 	var filter string
 	switch metric {
 	case "week", "month", "day", "on_time", "late":
@@ -421,7 +414,7 @@ func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int6
 				end = start.AddDate(0, 0, 1)
 			}
 		}
-		filter = "completed_at >= $4 AND completed_at < $5"
+		filter = "completed_at >= $5 AND completed_at < $6"
 		args = append(args, start, end)
 		if metric == "on_time" {
 			filter += " AND completed AND on_time"
@@ -429,8 +422,12 @@ func (b *Bot) analyticsItems(w http.ResponseWriter, r *http.Request, userID int6
 			filter += " AND completed AND on_time IS NOT TRUE"
 		}
 	case "uncompleted":
+		filter = "NOT completed AND kind = 'task'"
+	case "total_uncompleted":
 		filter = "NOT completed"
 	case "overdue":
+		filter = "overdue AND kind = 'task'"
+	case "total_overdue":
 		filter = "overdue"
 	default:
 		http.Error(w, "invalid metric", http.StatusBadRequest)
